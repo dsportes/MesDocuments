@@ -236,13 +236,9 @@ Le retour de chaque synchronisation est inscrit,
 - dans _Cache_.
 
 ### Mode _incognito_
-Même scénario que pour le mode _sync_ avec les variantes ci-après:
-- les lectures à _Cache_ retourne un résultat négatif (_pas trouvé_), donc il n'y a pas de chargement initial de _DocStore_ depuis _Cache_.
-- les écritures en _Cache_ ne font rien.
 - aucun périmètre n'est _actif_, ils seront chargés à première demande.
 
 ### Mode _avion_
-Principes: 
 - aucun périmètre n'est _actif_: le _DocStore_ n'est pas préchargé, mais se charge au fur et à mesure des demandes de `fetch`.
 
 ## DocStore `fetch get...` : accès aux _document / collection_
