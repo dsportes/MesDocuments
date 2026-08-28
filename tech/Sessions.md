@@ -258,76 +258,27 @@ Des `fetch` / `listen` sont demandés par l'application.
 Lors d'un fetch, la souscription est calculée par l'application. Pour chaque `def` les paramètres éventuels de la notification à produire (titre, texte ...) sont obtenus le cas échéant en interprétant les _options_ courantes de la session.
 
 #### Interprétation de la liste des périmètres
-De cette liste et des couples `[org role]` de `options`, on obtient la liste des _defs_ des souscriptions _à abonner et synchroniser_,
-- pour chaque `def` les paramètres éventuels de la notification à produire (titre, texte ...) sont présents.
+De cette liste et des couples `[org role]` de `options`, le _générateur de périmètre de l'application_ obtient la liste des _defs_ des souscriptions _à abonner et synchroniser_ et pour chaque `def` définit le _message_ éventuel de la notification à produire: 
+- la `docCl` détermine si oui ou non ce message est à générer,
+- la personnalisation du message peut faire intervenir: a) le champ _name_ du credential associé par `docPk`, b) des flags / libellés inscrits par l'utilisateur dans ses préférences.
 
-Les _document / collection_ des périmètres _actifs_ sont lus de _Cache_ et inscrits en _DocStore_ qui en détient désormais la version connue en session.
+La _requête de souscription d'une session_ pour chaque couple `svc org` au site du service cloud qui le gère, est calculée depuis les **périmètres actif**s de la liste issue du _générateur de périmètre de l'application_.
 
-**Phase 2 : génération de la souscription**. Pour chaque `def`:
-- un item de souscription est généré en fonction:
-  - de la version du document / collection,
-  - du _message_ éventuel associé à `def`:
-    - la `docCl` détermine si oui ou non ce message est à générer,
-    - la présence et la personnalisation éventuelle du message par l'application peut faire intervenir: a) le champ _name_ du credential associé par `docPk`, b) des flags / libellés inscrits par l'utilisateur dans ses préférences.
-- une souscription globale est émise pour chaque couple `svc org` au site du service cloud qui le gère.
-- les demandes de synchronisation sont poussées dans la _syncQueue_ de `svc org` pour chaque item marqué _pas encore synchronisé_ (tous en fait dans le cas d'initialisation de la session).
+#### Ré-interprétation en cours de session (sauf _mode avion_)
+Deux catégories d'événements peuvent rendre obsolète la liste des périmètres et contraindre à la régénérer:
+- l'apparition de nouveaux _credentials_, voire l'auto-révocation par l'utilisateur d'un de ses credentials, voire enfin la détection suite à une arrivée de notification qu'un credential a été supprimé par le service cloud.
+- l'éditions des _options_ par l'utilisateur.
+  - la liste des organisations peut être réduite / étendue ce qui a un impact sur les menus de choix des organisations.
+  - le fait de cocher / décocher un couple `[org role]` dans _options_ influe sur la génération de la liste des périmètres à générer.
 
-Le retour de chaque synchronisation est inscrit,
-- dans son _DocStore_,
-- dans _Cache_.
+Sur détection de ces situations, la liste des credentials est régénérée et si elle a changé par rapport à celle en cours,
+- une nouvelle souscription est émise,
+- une synchronisation est lancée pour les périmètres ajoutés.
+- les documents et collections des périmètres qui étaient actifs et ne sont plus requis sont conservés,
+  - des vues peuvent continuer à les afficher,
+  - leur synchronisation est toutefois suspendue.
 
-### Mode _incognito_
-- aucun périmètre n'est _actif_, ils seront chargés à première demande.
-
-### Mode _avion_
-- aucun périmètre n'est _actif_: le _DocStore_ n'est pas préchargé, mais se charge au fur et à mesure des demandes de `fetch`.
-
-## DocStore `fetch get...` : accès aux _document / collection_
-
-Quand une vue a besoin d'afficher des _document / collection_ (ou effectuer des calculs sur ceux-ci) il faut qu'elle s'assure de la présence en _DocStore_ du _périmètre_ les incluant en invoquant un `fetch` l'identifiant:
-- s'il s'agit d'un périmètre _actif_ (ceux marqués _avion_ l'étant toujours en mode _synchronisé_), tous ses `defs` sont déjà inscrits comme synchronisés.
-- si tous les `def` du périmètre demandé sont déjà inscrits en _DocStore_ comme synchronisé (ou sont en _syncQueue_), le périmètre peut être accédé. Au pire certaines parties sont incomplètes et seront mises à jour par réactivité en retour d'une synchronisation  suite à notification.
-- en mode _synchronisé_ et _incognito_,
-  - la souscription actuelle _peut_ être augmentée pour les inclure et retransmise au service cloud,
-  - des requêtes de synchronisation des `defs` qui ne le sont pas encore sont inscrite en _syncQueue_.
-
-Un périmètre ajouté devient _actif_. Si l'utilisateur modifie ultérieurement ses options, de nouveaux périmètres peuvent être générés, certains `actif`, les autres `loading`.
-
-Dans une vue UI, après la prise de précaution d'un _fetch_ d'un ou plusieurs périmètres, les _document / collection_ du _DocStore_ affichables / calculables sont simplement obtenus par un `getDoc / getColl` qui en retourne l'état courant (un `getDoc` d'un `def` non synchronisé échoue).
-
-### Variante en mode _avion_
-Par principe en _DocStore_ rien n'est marqué _synchronisé_ à l'initialisation.
-
-Sur demande d'un _périmètre_,
-- s'il est déjà marqué _actif_, rien à faire.
-- sinon,
-  - le _périmètre_ est marqué _loading_,
-  - puis les _document / collection_ sont chargés depuis _Cache_.
-
-## Mise à jour des _options_ en cours de session
-### Mode _avion_ 
-Aucune influence vis à vis du _DocStore_ ni sur l'état des souscriptions.
-
-La liste des organisations peut être réduite / étendu ce qui ne sera visible que sur les menus de choix des organisations.
-
-La liste des rôles a aussi une influence sur les options proposées à l'écran.
-
-La mémorisation ou non de la liste `[org role]` dans _Cache_ est une option qui peut être cochée / décochée par l'utilisateur.
-
-### Mode _sync_ et _incognito_
-**Régénération de la souscription**. Pour chaque `def` des périmètres un item de souscription est généré en fonction:
-- de la version du document / collection,
-- du _message_ éventuel associé à `def`:
-  - la `docCl` détermine si oui ou non ce message est à générer,
-  - la présence et la personnalisation éventuelle du message par l'application peut faire intervenir: a) le champ _name_ du credential associé par `docPk`, b) de flags / libellés inscrits par l'utilisateur dans ses préférences.
-
-La souscription globale est émise pour chaque couple `svc org` au site du service cloud qui le gère: les périmètres _actifs_ sont inclus.
-- normalement si la liste des périmètres n'a pas changé on pourrait penser que la souscription antérieure convient encore.
-- toutefois même dans ce cas, les _messages_ de notification pour chaque `def` _peuvent_ avoir évolué si la préférence courante a été changé ou éditée. Si les _messages_ antérieurs sont identiques, la souscription n'est pas ré-émise et aucune resynchronisation n'est à effectuer.
-
-**En mode _sync_ seulement**, pour les seuls périmètres ajoutés / modifiés marqués _avion_, les _document / collection_ sont lus de _Cache_ et inscrits en _DocStore_. Les demandes de synchronisation sont poussées dans la _syncQueue_ de `svc org` pour chaque item marqué _loading_.
-
-## Clôture de la session
+### Étape (D) : clôture de la session
 Pour le mode _avion_ il n'y a rien de particulier à faire.
 
 Dans les autres modes il faut basculer les souscriptions vers celles qui sont à activer ou rester actives _hors ligne_.
@@ -336,10 +287,6 @@ L'utilisateur _peut_ fixer à cette occasion des **options de clôture**:
 - ne plus émettre que certaines des notifications (ou aucune),
 - fixer certains messages ...
 
-**Régénération de la souscription**. Pour chaque `def`un item de souscription est généré en fonction:
-- de la version du document / collection,
-- du _message_ éventuel associé à `def`:
-  - la `docCl` détermine si oui ou non ce message est à générer,
-  - la présence et la personnalisation éventuelle du message par l'application peut faire intervenir: a) le champ _name_ du credential associé par `docPk`, b) de flags / libellés inscrits par l'utilisateur dans ses préférences, c) les options de clôture.
+Le _générateur de périmètre de l'application_ est invoqué à nouveau avec l'option _clôture_ pour définir les _messages_ des notifications qui restent à produire après la fermeture de la session et en particulier le texte des _messages_.
 
 Pour chaque couple `svc org` la souscription régénérée (ou supprimée) est émise au service cloud en charge.
