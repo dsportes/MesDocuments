@@ -4,78 +4,85 @@ title: Use-cases revues, circuitscourts, asocial
 ---
 
 # Use Case _revues_
-Des _auteurs_ écrivent des _articles_ qui sont relus par des _groupes_ de relecture et les auteurs peuvent communiquer entre eux par chat.
-- un _auteur_ a un code identifiant immuable et une carte de visite (photo et texte). Les auteurs ont une _section_ qui permet au comité de rédaction de les filtrer.
-  - des pouvoirs de _co-auteur_ peuvent être déclarés pour accepter que plus d'un utilisateur agissent en tant qu'auteur.
+Des _auteurs_ écrivent des _publications_ qui sont relues par des _groupes_ de relecture et les auteurs peuvent communiquer entre eux par chat.
+- un _auteur_ a un code identifiant immuable et une carte de visite (photo et texte). 
+  - les auteurs sont regroupés par _section_ gérées par le _Comité de rédaction_ qui les crée, le cas échéant les invalide et peut attribuer à des utilisateurs des pouvoirs de _co-auteur_ (par exemple des correcteurs, documentaristes ...)pouvant agir sur les publications en tant qu'auteur.
 
 - un _groupe_ a un code identifiant immuable et une carte de visite. 
-  - il est dédié à un seul _sujet/sous-sujet_ (qui peut changer), ses utilisateurs pouvant effectuer des relecture d'article de ce ce sujet.
+  - il est dédié à un seul _sujet_ (qui peut changer): ses participants pouvant effectuer des relectures de publications mentionnant le sujet du groupe.
   - un groupe a des meetings de relecture, chacun donnant lieu à un compte-rendu et des commentaires.
 
-- un _article_ a un identifiant aléatoire immuable, 
-  - un _sujet / sous-sujet_ comme "écologie / politique": le sujet peut être adapté. 
-  - une _liste d'auteurs_ qui peut évoluer au cours du temps.
-  - un texte, voire des fichiers attachés.
-  - il peut être relu par les utilisateurs des groupes ayant défini leur intérêt sur le _sujet/sous-sujet_ due l'article.
+- une _publication_ a un identifiant aléatoire immuable, 
+  - a un ou plusieurs centres d'intérêt comme "écologie, politique", chacun correspondant à un _sujet_ mentionné dans une publication. La liste peut être modifiée. 
+  - a une _liste d'auteurs_ (un auteur ou un collectif d'auteurs) qui peut évoluer au cours du temps.
+  - a un texte de résumé très court, un texte complet, possiblement des fichiers attachés.
+  - elle peut être relu par les participants des groupes ayant déclaré leur intérêt sur un des _sujet_ de la publication.
   
-- les auteurs peuvent participer à des _chats_. Un chat a:
+- les auteurs peuvent participer à des _chats_ de leur _section_. Un chat a:
   - un code identifiant immuable.
   - une liste de _participants_, chacun étant un auteur qui peut s'inscrire et se désinscrire d'un chat (ou de plusieurs).
   - un texte qui donne les derniers échanges dans l'ordre ante-chronologique jusqu'à un volume maximal donné.
 
-Le _Comité de direction_ a pouvoir pour déclarer des groupes de relecteurs et en accréditer des utilisateurs.
+Le _Comité de direction_ a pouvoir pour,
+- déclarer les _sujets_ que peuvent avoir les publications,
+- les groupes de relecteurs associés à chaque sujet,
+- accréditer des utilisateurs aux groupes.
 
-Le _Comité de rédaction_ a pouvoir pour déclarer des auteurs et les regrouper en sections: il peut aussi nommer des co-auteurs d'un auteur.
+Le _Comité de rédaction_ a pouvoir pour,
+- déclarer son organisation en _sections_,
+- déclarer des auteurs et leur attribuer leur section,
+- nommer des co-auteurs d'un auteur.
 
 Plusieurs angles de vue caractérisent l'usage de l'application.
 
 ### Vue d'un auteur
 Un auteur peut voir:
 - _synchronisé_ : sa propre fiche d'information.
-- _synchronisé_ : la liste des articles dont il est un des auteurs.
-- _synchronisé_ : la liste des chats auxquels il participe et le détail de chacun.
-- un report avec la liste des sujets gérés, possiblement avec un filtre.
+- _synchronisé_ : la liste des publications dont il est un des auteurs.
+- _synchronisé_ : la liste des chats de sa section auxquels il participe et le détail de chacun.
+- un report de la liste des sujets que peuvent avoir les publications.
+
+Pour chacune de ses publications, il a accès en lecture aux groupes de revue correspondants (???).
 
 Un auteur reçoit des _notifications_ textuelles:
 - même quand l'application n'est pas lancée lorsqu'un de ses chats évolue.
-- quand l'application est lancée lorsqu'un de ses articles évolue.
+- quand l'application est lancée lorsqu'un de ses publications évolue.
 
 ### Vue du Comité de rédaction
 Il peut voir:
-- la liste _report_ des auteurs, possiblement avec un filtre.
-- la liste _report_ des sujets gérés, possiblement avec un filtre.
-- pour une liste restreinte de sujets privilégiés, la liste _synchronisée_ des articles qui s'y rapportent.
+- la liste _report_ des auteurs par section.
+- la liste _report_ des sujets gérés.
+- pour une liste restreinte de sujets privilégiés, la liste _synchronisée_ des publications qui s'y rapportent.
 
 ### Vue du Comité de direction
 Il peut voir:
 - _synchronisé_: la liste des groupes.
 
-### Document `Article` synchronisable
+### Document `Publication` synchronisable
 - Propriétés:
   id : générée aléatoirement.
   auteurs: liste des auteurs.
-  sujet: sujet de l'article.
-  soussujet: sujet détaillé.
-  taille: taille de l'article.
-  texte: texte de l'article.
+  sujets: liste des sujets traités par la publication.
+  resume: Un paragraphe court de résumé.
+  texte: texte de la publication.
+  taille: taille du texte.
   fichiers: fichiers attachés et leur tailles.
   volume: volume total des fichiers attachés.
 - Clés _identifiantes et de synchronisation_
   - pk: [id]
   - auteurs: [auteurs]
-  - sujet: [sujet, soussujet]
+  - sujet: [sujets]
 - Index _de filtrage_
   - taille: taille, entier
   - volume: volume, entier
-  - sujet: sujet
 
-Les synchronisations possibles des documents `Article` sont `Article/id Article/auteurs/autid Article/sujet/codesujet`
-- `Article/sh(1234)` : synchronisation de l'article par sa clé primaire '1234'.
-- `Article/auteurs/sh(Hugo)` : liste synchronisée des articles dont 'Hugo' est un des rédacteurs.
-- `Article/sujet/sh(écologie/solaire)` : liste synchronisée des articles ayant pour sujet [écologie, solaire]
+Les synchronisations possibles des documents `Publication` sont `Publication/pubid Publication/auteurs/autid Publication/sujets/codesujet`
+- `Publication/sh(1234)` : synchronisation de l'article par sa clé primaire '1234'.
+- `Publication/auteurs/sh(Hugo)` : liste synchronisée des articles dont 'Hugo' est un des rédacteurs.
+- `Publication/sujet/sh(écologie/solaire)` : liste synchronisée des articles ayant pour sujet [écologie, solaire] ????
 
 _Remarques_: 
-- la liste `Article` de tous les articles serait synchronisable mais n'est pas utilisée en raison de son volume. 
+- la liste `Publication` de tous les articles serait synchronisable mais n'est pas utilisée en raison de son volume. 
 - la liste `Groupe` est une liste synchronisable utilisable.
 
 # Use Case _asocial_
