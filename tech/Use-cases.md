@@ -63,17 +63,14 @@ Il peut voir:
   id : générée aléatoirement.
   auteurs: liste des auteurs.
   sujets: liste des sujets traités par la publication.
-  resume: Un paragraphe court de résumé.
-  texte: texte de la publication.
-  taille: taille du texte.
+  resume: court de résumé de la publication.
   fichiers: fichiers attachés et leur tailles.
   volume: volume total des fichiers attachés.
 - Clés _identifiantes et de synchronisation_
   - pk: [id]
   - auteurs: [auteurs]
-  - sujet: [sujets]
+  - sujets: [sujets]
 - Index _de filtrage_
-  - taille: taille, entier
   - volume: volume, entier
 
 Les synchronisations possibles des documents `Publication` sont `Publication/pubid Publication/auteurs/autid Publication/sujets/codesujet`
