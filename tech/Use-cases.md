@@ -61,22 +61,22 @@ Il peut voir:
 ### Document `Publication` synchronisable
 - Propriétés:
   id : générée aléatoirement.
-  auteurs: liste des auteurs.
+  auteur: ID de l'auteur.
   sujets: liste des sujets traités par la publication.
   resume: court de résumé de la publication.
   fichiers: fichiers attachés et leur tailles.
   volume: volume total des fichiers attachés.
 - Clés _identifiantes et de synchronisation_
   - pk: [id]
-  - auteurs: [auteurs]
+  - auteur: [autid]
   - sujets: [sujets]
 - Index _de filtrage_
   - volume: volume, entier
 
 Les synchronisations possibles des documents `Publication` sont `Publication/pubid Publication/auteurs/autid Publication/sujets/codesujet`
 - `Publication/sh(1234)` : synchronisation de l'article par sa clé primaire '1234'.
-- `Publication/auteurs/sh(Hugo)` : liste synchronisée des articles dont 'Hugo' est un des rédacteurs.
-- `Publication/sujet/sh(écologie/solaire)` : liste synchronisée des articles ayant pour sujet [écologie, solaire] ????
+- `Publication/auteurs/sh(Hugo)` : liste synchronisée des articles dont 'Hugo' est rédacteur.
+- `Publication/sujet/sh(écologie/solaire)` : liste synchronisée des articles ayant pour sujet [écologie, solaire]
 
 _Remarques_: 
 - la liste `Publication` de tous les articles serait synchronisable mais n'est pas utilisée en raison de son volume. 
