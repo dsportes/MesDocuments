@@ -4,68 +4,184 @@ title: Use-cases revues, circuitscourts, asocial
 ---
 
 # Use Case _revues_
-Des _auteurs_ écrivent des _publications_ qui sont relues par des _groupes_ de relecture et les auteurs peuvent communiquer entre eux par chat.
-- un _auteur_ a un code identifiant immuable et une carte de visite (photo et texte). 
-  - les auteurs sont regroupés par _section_ gérées par le _Comité de rédaction_ qui les crée, le cas échéant les invalide et peut attribuer à des utilisateurs des pouvoirs de _co-auteur_ (par exemple des correcteurs, documentaristes ...)pouvant agir sur les publications en tant qu'auteur.
+Des _auteurs_ écrivent des _publications_ qui sont relues et commentées par des _groupes_ de relecture. 
+- le cycle d'approbation d'une _publication_ n'est pas décrit ici: il aboutit à une forme ou une autre de _mise en ligne_ et d'archivage et sort du cycle _écriture / revue_.
+- les _publications et leurs revues_ traitées avant leur _approbation / archivage_ sont vivantes mais relativement peu nombreuses au ragrd de toutes celles ayant passé ce cycle et faisant partie d'un archivage de _legacy_.
 
-- un _groupe_ a un code identifiant immuable et une carte de visite. 
-  - il est dédié à un seul _sujet_ (qui peut changer): ses participants pouvant effectuer des relectures de publications mentionnant le sujet du groupe.
-  - un groupe a des meetings de relecture, chacun donnant lieu à un compte-rendu et des commentaires.
+### Comité de rédaction, auteurs, leurs publications
+Le Comité de rédaction regroupe un certain nombre d'utilisateurs ayant les pouvoirs suivants:
+- définition des _sections_ regroupant les auteurs afin que la gestion et le suivi de ceux-ci et de leurs publications puisse être distribués entre les membres du comité.
+- attribution d'un pouvoir d'auteur à un utilisateur. Afin de permettre un travail en collectif, plusieurs utilisateurs _peuvent_ recevoir un pouvoir de co-auteur pour un même auteur. Ces pouvoirs peuvent aussi être résiliés par un membre du comité de rédaction.
 
-- une _publication_ a un identifiant aléatoire immuable, 
-  - a un ou plusieurs centres d'intérêt comme "écologie, politique", chacun correspondant à un _sujet_ mentionné dans une publication. La liste peut être modifiée. 
-  - a une _liste d'auteurs_ (un auteur ou un collectif d'auteurs) qui peut évoluer au cours du temps.
-  - a un texte de résumé très court, un texte complet, possiblement des fichiers attachés.
-  - elle peut être relu par les participants des groupes ayant déclaré leur intérêt sur un des _sujet_ de la publication.
-  
-- les auteurs peuvent participer à des _chats_ de leur _section_. Un chat a:
-  - un code identifiant immuable.
-  - une liste de _participants_, chacun étant un auteur qui peut s'inscrire et se désinscrire d'un chat (ou de plusieurs).
-  - un texte qui donne les derniers échanges dans l'ordre ante-chronologique jusqu'à un volume maximal donné.
+Les _sections_ sont définies par typologie des auteurs y étant affectés, en fonction de l'organisation interne du comité pour les gérer dans le vrai monde: _journalistes_, _universitaires_, _politiques_, _grands auteurs_, etc.
 
-Le _Comité de direction_ a pouvoir pour,
-- déclarer les _sujets_ que peuvent avoir les publications,
-- les groupes de relecteurs associés à chaque sujet,
-- accréditer des utilisateurs aux groupes.
+> Un utilisateur reçoit pouvoir de _membre du comité de rédaction_ par l'administrateur technique du site: c'est en conséquence un des _managers_ de l'organisation.
 
-Le _Comité de rédaction_ a pouvoir pour,
-- déclarer son organisation en _sections_,
-- déclarer des auteurs et leur attribuer leur section,
-- nommer des co-auteurs d'un auteur.
+> Un membre du comité n'a pas pouvoir en tant que tel de contribuer à l'écriture des publications d'un _auteur_, mais indirectement il pourrait s'auto désigner co-auteur.
 
-Plusieurs angles de vue caractérisent l'usage de l'application.
+#### Auteurs
+Un _auteur_ a un code identifiant immuable qui est défini lors de l'attribution d'un pouvoir d'auteur à un utilisateur.
+- d'autres utilisateurs pourront être ensuite recevoir le pouvoir de co-auteur de cet auteur.
+- chaque pouvoir attribué à un nom qui permet aux membres du comité d'identifier à qui il a été attribué.
 
-### Vue d'un auteur
+Un auteur peut être changé de section sur choix de réorganisation interne du comité de rédaction.
+
+Le droit _d'auteur / co-auteur_ peut être résilié pour un utilisateur par le comité de rédaction.
+
+#### Publications
+Une _publication_ a un code identifiant unique attribué à sa création par son auteur: une publication **ne peut pas changer** d'auteur.
+
+Une publication a les attributs suivants:
+- son ID immuable,
+- son auteur (son ID) immuable,
+- un _résumé_ : texte relativement court résumant la publication, comportant ses mots clés essentiels de celle-ci, etc. 
+  - la première ligne est interprétée comme titre,
+  - les 100 premiers caractères après le titre s'affichent comme aperçu simple dans les listes.
+- sa version, date-heure de dernière évolution.
+- une liste de fichiers joints éventuels ayant chacun un nom, un type MIME, un contenu binaire et une date-heure de dernière évolution.
+- le volume total des contenus binaires des fichiers joints est un attribut de la publication.
+
+Les _auteur / co-auteurs_ d'une publication peuvent,
+- mettre à jour le résumé et les fichiers joints.
+- supprimer la publication. Son ID peut toutefois rester référencée par ailleurs.
+- communiquer entre eux 2 à 2 par _chat_.
+
+### Comité de lecture, lecteurs, leurs notes de lecture
+Le Comité de lecture regroupe un certain nombre d'utilisateurs ayant les pouvoirs suivants:
+- définition des _sujets_ classant les publications afin que les relectures puissent s'organiser par _sujet_.
+- attribution d'un pouvoir de _lecteur pour un sujet donné_ à un utilisateur. Plusieurs utilisateurs _peuvent_ recevoir ce pouvoir de relecture d'une publication ayant ce sujet: ils peuvent ainsi contribuer à l'écriture notes et en débattre.
+
+Les _sujets_ sont définis par typologie des compétences des lecteurs affectés à commenter les publications ayant un sujet donné: _social_, _écologie_, _hsitoire_, _économie_.
+
+> Une _publication_ déclare à sa création un ou plusieurs sujets par son auteur: cette liste peut ensuite être modifiée par le comité de lecture en fonctions de l'organisation des équipes de lecture. Si l'auteur ne déclare aucun sujet, sa publication est _privée_, pour lui-même et n'est pas lisible / commentable par des lecteurs.
+
+> Un utilisateur reçoit pouvoir de _membre du comité de lecture_ par l'administrateur technique du site: c'est en conséquence un des _managers_ de l'organisation.
+
+> Un membre du comité de lecture n'a pas pouvoir en tant que tel de contribuer à commenter des publications, mais indirectement il pourrait s'auto désigner lecteur.
+
+#### Lecteurs
+Un utilisateur reçoit un pouvoir de lecture attribué par un membre du comité de lecture et ce pour un _sujet_ donné.
+- un _lecteur_ ne change pas de _sujet_: rien n'empêche le comité d'attribuer à un même utilisateur des pouvoirs de lecture pour des _sujets_ différents.
+- pour un sujet donné, les utilisateurs ayant pouvoir de lecture sont identifiés par un nom (pseudo) pour faciliter leurs discussions.
+
+#### Notes de lecture
+Une _note de lecture_ est créé par un lecteur,
+- elle reçoit un ID unique à cet instant,
+- elle porte un _sujet_ immuable, celui du lecteur l'ayant créée et ne peut en changer.
+
+Une note a les attributs dynamiques suivants:
+- pseudo du lecteur l'ayant créé / modifié en dernier.
+- un _résumé_ : texte relativement court résumant la publication, comportant ses mots clés essentiels de celle-ci, etc. 
+  - la première ligne est interprétée comme titre,
+  - les 100 premiers caractères après le titre s'affichent comme aperçu simple dans les listes.
+- sa version, date-heure de dernière évolution.
+- une liste de fichiers joints éventuels ayant chacun un nom, un type MIME, un contenu binaire et une date-heure de dernière évolution.
+- le volume total des contenus binaires des fichiers joints est un attribut de la publication.
+- LA référence de la publication sur laquelle elle porte:
+  - si cette référence est absente c'est une note à usage _interne_ des lecteurs du sujet.
+  - sinon elle cite une publication dont les _auteur / co-auteurs_ peuvent avoir connaissance.
+- un commentaire facultatif de l'auteur de la publication que le lecteur ne peut pas changer.
+
+Les _lecteurs_ d'un sujet peuvent,
+- mettre à jour les notes (résumé et fichiers joints).
+- supprimer une note
+- communiquer entre eux 2 à 2 par _chat_. Ils peuvent aussi utiliser une note sans référence de publication comme _ardoise_ collective de discussion.
+
+**Notes _privée_ versus _collective_**
+- par défaut une note est _collective_: tout lecteur du même sujet peut la mettre à jour, son pseudo attaché la note désigne le dernier lecteur l'ayant mise à jour.
+- elle peut être déclarée _privée_ par un lecteur, nul autre lecteur X pouvant la mettre à jour. Mais X peut créer une autre note ayant le même contenu et étant elle _collective_ ou privée pour X.
+
+### Vue d'un utilisateur ayant pouvoir _d'auteur_
+Un utilisateur peut avoir plusieurs pouvoirs d'auteur: il est le seul à savoir lesquels. Il peut typiquement être auteur à titre personnel et co-auteur d'un auteur _collectif_: dans ce _collectif_ nul ne peut l'identifier comme auteur personnel.
+
 Un auteur peut voir:
-- _synchronisé_ : sa propre fiche d'information.
-- _synchronisé_ : la liste des publications dont il est un des auteurs.
-- _synchronisé_ : la liste des chats de sa section auxquels il participe et le détail de chacun.
-- un report de la liste des sujets que peuvent avoir les publications.
+- la liste des _co-auteurs_, des utilisateurs ayant un pouvoir de _co-auteur_, chacun avec un pseudo dont le début est _parlant_ (déclaré par l'utilisateur) mais ayant un suffixe aléatoire. Il peut discuter par _chat_ avec chacun d'entre eux à l'insu des autres.
+- la liste synchronisée des publications dont il est un des _auteur / co-auteur_. Il peut mettre à jour ces publications.
+- la liste synchronisée des notes de lectures attachées à ses publications.
+  - il ne peut y mettre à jour qu'un seul champ de commentaire de la note.
+  - ce commentaire ne peut modifier / effacer que par lui-même.
 
-Pour chacune de ses publications, il a accès en lecture aux groupes de revue correspondants (???).
+Un _auteur_ ayant à commenter une note de lecture peut en conséquence:
+- porter un court texte dans la zone commentaire de l'auteur de la note,
+- le cas échéant ajouter un fichier à sa publication où il peut développer un éventuel argumentaire plus complet.
 
-Un auteur reçoit des _notifications_ textuelles:
-- même quand l'application n'est pas lancée lorsqu'un de ses chats évolue.
-- quand l'application est lancée lorsqu'un de ses publications évolue.
+### Modérations
+Les membres du comité de rédaction ont un pouvoir de _modération_ des textes écrits par les auteurs: résumé de publication, fichiers attachés, commentaires dans les notes de lecture.
+- le texte est marqué _modéré_ et n'est plus lisible par les lecteurs (seulement par l'auteur et le comité de rédaction).
+- le comité de rédaction peut lever cette modération.
 
-### Vue du Comité de rédaction
+Les membres du comité de lecture ont un pouvoir de _modération_ des notes de lecture écrites par les lecteurs: résumé de note et fichiers attachés.
+- le texte est marqué _modéré_ et n'est plus lisible que par le dernier lecteur l'ayant mise à jour et le comité de rédaction mais ni par les autres lecteurs ni l'auteur de la publication référencée.
+- le comité de lecture peut lever cette modération.
+
+### Vue d'un membre du Comité de rédaction
 Il peut voir:
-- la liste _report_ des auteurs par section.
-- la liste _report_ des sujets gérés.
-- pour une liste restreinte de sujets privilégiés, la liste _synchronisée_ des publications qui s'y rapportent.
+- par _report_ la liste des auteurs par section.
+- pour un auteur sa publication (non synchronisée) et en gérer la _modération_.
+  - il peut aussi voir par un _report_ les notes de lecture attachées et en gérer la modération du commentaire de l'auteur.
 
-### Vue du Comité de direction
+Ses actions: 
+- il peut retirer son pouvoir de _d'auteur / co-auteur_ à un utilisateur, définitivement ou pour une période donnée.
+- il peut déclarer des _sections_,
+- il peut modifier la section à laquelle un auteur est rattaché.
+
+### Vue d'un membre du Comité de lecture
 Il peut voir:
-- _synchronisé_: la liste des groupes.
+- par _report_ la listes des sujets et les gérer (en ajouter, corriger leurs libellés).
+- par _report_ pour un sujet donné consulter les notes de lectures, les publications auxquelles elles se rapportent.
+- pour une note de lecture en gérer la _modération_.
 
-### Document `Publication` synchronisable
+Ses actions: 
+- il peut retirer son pouvoir de _lecteur_ à un utilisateur, définitivement ou pour une période donnée.
+- il peut déclarer des _sujets_,
+- il peut modifier le _sujet_ attribué à une publication.
+
+### Documents et énumérations
+#### Énumération `Section`
+Couples code / libellé:
+- le code est immuable, le libellé peut être changé
+
+L'énumération est spécifique de chaque organisation.
+
+Définition sous pouvoir `Redaction`.
+
+#### Énumération `Sujet`
+Couples code / libellé:
+- le code est immuable, le libellé peut être changé
+
+L'énumération est spécifique de chaque organisation.
+
+Définition sous pouvoir `CoDir`.
+
+#### Document Auteur
 - Propriétés:
-  id : générée aléatoirement.
-  auteur: ID de l'auteur.
-  sujets: liste des sujets traités par la publication.
-  resume: court de résumé de la publication.
-  fichiers: fichiers attachés et leur tailles.
-  volume: volume total des fichiers attachés.
+  - `autid` : ID générée aléatoirement
+  - `nomAuteur`: nom d'auteur / pseudo (mutable)
+  - `section`: code de sa section (mutable)
+  - `creds`: liste des credentials des _auteur / co-auteurs_.
+- Clés _identifiantes et de synchronisation_
+  - pk: [autid]
+  - auteur: [autid]
+  - section: [section] - mutable
+- Index _de filtrage_
+  - nom: [nonAuteur] - testable pour permettre de ne pas attribuer un nom d'auteur déjà attribué.
+
+#### Document `Publication`
+- Propriétés:
+  - `pubid` : générée aléatoirement.
+  - `autid`: ID de l'auteur.
+  - `sujets`: liste des sujets traités par la publication. Vide pour une publication _interne_ (en cours de réflexion).
+  - `resume`: court de résumé de la publication.
+  - `mod`: si `true` la publication est _modérée_ (lisibilité restreinte).
+  - `files`: fichiers attachés et leur tailles.
+    - `fid`: ID aléatoire
+    - `time`: date-heure (version)
+    - `name`: nom externe
+    - `size`: taille de son texte binaire (non crypté)
+    - `mime`: type MIME
+    - `sha`: sha256 de son contenu origine (non crypté)
+    - `bin`: contenu binaire
+  - `volume`: volume total des _sizes_ des fichiers attachés.
 - Clés _identifiantes et de synchronisation_
   - pk: [id]
   - auteur: [autid]
@@ -73,14 +189,70 @@ Il peut voir:
 - Index _de filtrage_
   - volume: volume, entier
 
-Les synchronisations possibles des documents `Publication` sont `Publication/pubid Publication/auteurs/autid Publication/sujets/codesujet`
-- `Publication/sh(1234)` : synchronisation de l'article par sa clé primaire '1234'.
-- `Publication/auteurs/sh(Hugo)` : liste synchronisée des articles dont 'Hugo' est rédacteur.
-- `Publication/sujet/sh(écologie/solaire)` : liste synchronisée des articles ayant pour sujet [écologie, solaire]
+#### Document `Note` de lecture
+- Propriétés:
+  - `noteid`: généré aléatoirement
+  - `sujet` : code sujet immutable
+  - `autid pubid` : ID de l'auteur et de la publication associée. Mutable et vide dans le cas d'une note de réflexion interne en discussion avec les autres lecteurs du sujet.
+  - `pseudo`: pseudo du dernier lecteur ayant mis à jour la note.
+  - `priv`: si `true`, note privée du pseudo ci-dessus.
+  - `resume`: court de résumé de la publication.
+  - `comaut`: texte facultatif de commentaire de l'auteur que seul l'auteur peut changer.
+  - `mod`: si `true` la note est _modérée_ (lisibilité restreinte).
+  - `files`: fichiers attachés et leur tailles.
+    - `fid`: ID aléatoire
+    - `time`: date-heure (version)
+    - `name`: nom externe
+    - `size`: taille de son texte binaire (non crypté)
+    - `mime`: type MIME
+    - `sha`: sha256 de son contenu origine (non crypté)
+    - `bin`: contenu binaire
+  - `volume`: volume total des _sizes_ des fichiers attachés.
+- Clés _identifiantes et de synchronisation_
+  - pk: [noteid]
+  - sujet: [sujet] - immutable
+  - auteur: [autid] - mutable
+- Index _de filtrage_
+  - volume: volume, entier
 
-_Remarques_: 
-- la liste `Publication` de tous les articles serait synchronisable mais n'est pas utilisée en raison de son volume. 
-- la liste `Groupe` est une liste synchronisable utilisable.
+### Définitions et périmètres
+#### Périmètre `Redaction`
+- _document_: `Redaction`
+- _pk_: `1`
+- _définitions:_
+  - `Redaction/section`
+
+Utilité du périmètre ???
+
+#### Périmètre `CoDir`
+- _document_: `Codir`
+- _pk_: `1`
+- _défintions:_
+  - `Codir/sujet`
+
+Utilité du périmètre ???
+
+#### Périmètre `Auteur`
+- _document_: `Auteur`
+- _pk_: `pk(autid)`
+- _définitions:_
+  - `Auteur/pk(autid)`
+  - `Publication/auteur/pk(autid de la publication)`
+  - `Note/auteur/pk(autid de la note)`
+
+Le périmètre donne à son _auteur / co-auteurs_ la vision synchronisée de:
+- la fiche auteur lui-même, son nom d'auteur et sa section.
+- la liste de ses _publications_, privées ou soumises à lecture.
+- la liste des notes de lectures référençant une de ses publications.
+
+#### Périmètre `Lecteur`
+- _document_: `Sujet`
+- _pk_: `sujet` (son code)
+- définitions:
+  - `Note/sujet/(code du sujet du périmètre)`
+
+Le périmètre d'un _sujet_ donne à ses _lecteurs_ la vision synchronisée de:
+- la liste des _notes_ de lecture privées ou de lecture des lecteurs du sujet. Chaque note peut donner un lien vers la publication dont elle est note de lecture.
 
 # Use Case _asocial_
 
