@@ -194,6 +194,29 @@ La mémoire de la session et le _Cache_ sont en conséquence plus ou moins charg
   - ils ne peuvent en aucune façon accéder aux contenus (cryptés).
 - en cours de session, l'utilisateur peut afficher, outre le volume total, un état détaillé du la _Cache_ par périmètre.
 
+## Classes de périmètres et périmètres
+Une classe de périmètres est définie,
+- `svc`: pour un service donné,
+- `id`: par un code identifiant relatif à svc,
+- `creds`: liste des credentials requis donné par une liste de couple docCl/$0
+  - `docCl`:  est le nom de la classe de documents contrôlée par le credential,
+  - `$0`: est la valeur de la pk correspondante (la cas échéant une valeur explicite comme `1`).
+- `defs`: par une **liste** de définitions dont chaque terme est de la forme:
+  - soit `docCl`: tous les documents de cette classe.
+  - soit `docCl/$0` : LE document de classe `docCl` et de pk `$0`.
+  - soit `docCl/colName/$1` : tous les documents de classe `docCl` dont la propriété `colName` vaut `$1`.
+
+`defs` apparaît comme un _template_ de définitions où S1 S2 ... peuvent être substitués par des valeurs effectives lors de l'instantiation d'un périmètre de cette classe.
+- à noter que pour chaque définition seul le dernier terme _peut_ être de la forme `$i` (mais peut être une constante explicite aussi)
+
+### Périmètre: instance d'une classe de périmètre
+La création d'un périmètre se fait en citant:
+- `svc id`: l'identifiant de sa classe.
+- `org`: l'organisation pour laquelle le périmètre est créé.
+- `[s0 s1 ...]`: les valeurs qui viennent se substituer aux `$0 $1 ...` dans `defs` (et dans `creds`).
+
+Les credentials effectifs pour l'organisation citée sont recherchés: leur `credId` est listé dans l'instance du périmètre quand ils ont tous été trouvés, sinon le périmètre n'est pas instancié par défaut de credential.
+
 # Initialisation d'une session
 
 ## Authentification et choix d'options
