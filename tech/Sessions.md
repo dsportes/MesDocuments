@@ -68,51 +68,115 @@ L'utilisateur peut stocker en _Cache_ des notes textuelles et des fichiers à qu
 - ces notes et fichiers NE SONT PAS communiqués aux _services cloud_ et ne sont disponibles que sur CE terminal.
 - elles disparaissent si la _Cache_ est réinitialisée.
 
-# Rôles et _périmètres_ de synchronisation
+# Classes de périmètres et périmètres
+Un _périmètre_ définit un ensemble de documents, isolés ou collections de documents, reliés logiquement entre eux. L'objectif d'un périmètre est de conserver dans une session ces documents **synchronisés** avec leur état dans la base de données ses service afin que les documents d'un périmètre soient dans un état le moins retardé possible par rapport à celui détenu en base centrale.
+
+#### Rappel
 Pour une application donnée, un _credential_ définit un droit d'accès:
 - `svc`: pour un des _services cloud_ que l'application a fixé,
 - `org`: pour une organisation donnée,
 - `docCl` : pour un document (réel ou virtuel) de classe donnée,
 - `docPk`: ayant une clé primaire donnée.
 
-Par exemple: `AS2/demo/Auteur/sh(Zola)`
+Par exemple: 
+- `AS2/demo/Auteur/pk(Zola)` : droit d'accès à Zola
+- `AS2/demo/Auteur/1` : droit d'accès à tous les auteurs.
 
-## Périmètres de synchronisation
-Un **périmètre** est toujours relatif à un couple `svc org` et est stocké dans le _DocStore_ correspondant.
+### Classe de périmètre
+Une classe de périmètres est un _template / prototype_ qui permet de définir des instances de périmètres par simple déclaration de quelques paramètres. Une classe peut être vue comme un fonction génératrice d'instances ayant un même prototype. 
 
-Pour chaque couple `svc org` pour lesquels il existe un credential, la logique de l'application calcule depuis chaque credential de 0 à N **périmètres** de documents, chacun ayant:
-- `id` : l'identifiant est fondé sur le credential source. 
-  - Si depuis un credential depuis _Auteur_ (`docCl`) pour une primary key `sh(Zola)`, plus d'un périmètre sont générés, l'application les qualifie par des ID `Auteur@code1/sh(Zola)`, `Auteur@code2/sh(Zola)` ... pour les différencier.
-  - s'il n'y en a qu'un `@...` est omis.
-- `role`: un code qui correspond à sa _nature / fonctionnalité_ (et un libellé traduit).
-- `plane`: un flag indiquant si les documents de ce périmètre sont consultables en mode _avion_.
-- `defs`: une **liste** de définitions d'abonnements, chaque terme étant de la forme:
-  - soit `classe`
-  - soit `classe/pk`
-  - soit `classe/collection/pk`
+Les propriétés d'une classe sont:
+- `svc`: son service,
+- `id`: son code identifiant (relatif à `svc`),
+- `role`: un code de regroupement permettant de désigner une liste de périmètres.
+- `creds`: une liste des credentials requis pour accéder à une instance donnée de  périmètre. Cette liste a la forme `(a1 | a2 | a3) , (b1, b2)`:
+  - dans cet exemple **deux** credentials doivent être disponibles:
+    - un credential `a1` OU `a2` ou `a3`.
+    - ET un credential `b1` OU `b2`.
+    - chaque `ai / bi` est de la forme `docCl/$0`:
+      - `docCl`:  est le nom de la classe de documents contrôlée par le credential,
+      - `$0`: est la valeur de la `docPk` correspondante d'un document de cette classe: 
+        - une valeur explicite est possible pour cibler un document précis.
+        - la valeur `1` correspond au credential protégeant toutes les instances de documents.
+- `defs`: une **liste** de définitions dont chaque terme identifie un document ou une collection de documents, chaque définition étant de la forme:
+  - soit `docCl`: tous les documents de cette classe.
+  - soit `docCl/$0` : LE document de classe `docCl` et de pk `$0`.
+  - soit `docCl/colName/$1` : tous les documents de classe `docCl` dont la propriété `colName` vaut `$1`.
 
-> Pour un credential `docCl docPk` sont des propriétés immuables, en conséquence ils produiront toujours la même liste de périmètres. Pour une session donnée, la liste des credentials peut changer en cours de session, ce qui changera la liste des `IDs` des périmètres gérés (pas le contenu de chacun).
+`defs` est un _template_ de définitions où `$0 $1 ...` ont vocation à être substitués par des valeurs effectives lors de l'instantiation d'un périmètre de cette classe.
+- pour chaque définition seul le dernier terme _peut_ être de la forme `$i` (mais peut être une constante explicite aussi)
 
-L'application ne génère des périmètres que depuis certaines classes de credentials (pas de tous). C'est une méthode spécifique de chaque sous-classe applicative de _credential_ qui génère le ou les périmètres correspondants en retournant une liste de quadruplets `[id, role, plane, defs]`.
+### Périmètre: instance d'une classe de périmètre
+La création d'un périmètre se fait en invoquant la fonction d'instantiation avec les arguments:
+- `svc id`: l'identifiant de sa classe.
+- `org`: l'organisation pour laquelle le périmètre est créé.
+- `[s0 s1 ...]`: les valeurs qui viennent se substituer aux `$0 $1 ...` dans `defs` (et dans `creds`).
 
-## Rôles
-Un rôle peut être considéré comme une _grande fonctionnalité_ de l'application. Un _service_ `Boutique` peut par exemple avoir des rôles `vente, comptabilité, stock, RH`.
+Les credentials effectifs pour l'organisation citée sont recherchés et mémorisés dans l'instance du périmètre quand ils ont tous été trouvés (c'est à dire un au moins pour chaque credential requis) sinon le périmètre n'est pas instancié.
 
-En scannant la liste des périmètres générés depuis les _credentials_ d'un utilisateur on obtient la liste des couples `[org role]` depuis lesquels des _groupes de documents synchronisés_ peuvent être obtenus.
-- un utilisateur pourrait ainsi avoir des rôles _stock_ et _ventes_ pour une boutique B1, mais seulement un rôle _comptabilité_ pour B2.
+### Rôles des périmètres
+Un _rôle_ est une _grande fonctionnalité_ d'un service de l'application. Un _service_ `Boutique` peut par exemple avoir des rôles `vente, comptabilité, stock, RH`.
 
-> La connaissance des _roles_ que peut tenir un utilisateur a une influence directe sur les possibilités proposées par l'interface graphique: par exemple le UI ne proposera pas de _liens / boutons / pages_ associés aux fonctionnalités _comptables_ pour une boutique pour laquelle l'utilisateur n'a pas les credentials requis. 
+> Un couple `org role`, par exemple `B2, vente`, désigne la fonctionnalité de `vente` dans le cadre de la boutique `B2`.
 
-### Liste _potentielle_ versus _effective_ de couples `[org, role]`
-De l'ensemble des périmètres calculés on obtient un ensemble de couples `org role` (qu'il est possible de proposer à l'écran par exemple par organisation donnant la liste des rôles associés).
+#### Une session se déroule sous restriction d'une liste de couples `org role` 
+Par exemple un utilisateur peut avoir une session avec des rôles _stock_ et _ventes_ pour une boutique `B1`, mais seulement un rôle _comptabilité_ pour `B2`. En pratique:
+- la session a les credentials qui lui donnent accès,
+  - aux périmètres ayant pour rôle `stock` pour l'organisation `B1`,
+  - aux périmètres ayant pour rôle `ventes` pour l'organisation `B1`,
+  - aux périmètres ayant pour rôle `comptabilité` pour l'organisation `B2`,
+- la session peut donc accéder à toutes les données délimitées par ces périmètres mais PAS aux autres, d'où une économie de volume et d'accès au réseau en n'allant pas chercher des données hors de l'intérêt actuel de la session.
 
-Pour une session donnée, possiblement en évolution au cours de la session, l'utilisateur peut déclarer une liste _effective_ de couples `org role`, sous liste de la liste _potentielle_.
+#### En session en mode synchronisé ou incognito
+L'interface graphique permet à l'utilisateur d'augmenter ou réduire la liste des `org role` de sa session en les _cochant / décochant_:
+- en réduction ça restreint la liste des périmètres accédés,
+- en extension cette liste va augmenter, pour autant que la session ait les credentials d'accès aux périmètres ajoutés.
 
-Bien que pouvant potentiellement accéder à plusieurs boutiques B1, B2, B3 aux fonctionnalités _vente comptabilité_, l'utilisateur _peut_ par exemple restreindre sa session courante à _comptabilité de B2_ simplement parce qu'à cet instant c'est sa préoccupation. Se faisant,
-- son interface ne lui montrera pas les pages / liens / options de menu des autres fonctionnalités (ni des autres organisations),
-- seuls les documents des périmètres ayant un de ces couples seront accessibles et synchronisés ce qui va réduire à la fois les temps de chargement et de calcul _cloud_, rendre la session plus légère et plus fluide et moins consommatrice de ressources.
+#### En mode _avion_
+La mémoire _cache_ locale contient les données des périmètres qui étaient actifs lors de la fin de la précédente session synchronisée.
+- elle contient aussi cette liste de périmètres.
+- la session peut ainsi obtenir la liste des couples `org role` auxquels elle a accès. Cette liste n'est pas modifiable en session:
+  - sa restriction n'a pas d'intérêt réel (les données sont déjà là),
+  - son augmentation est impossible faute de pouvoir accéder au réseau pour obtenir des données supplémentaires absentes de la mémoire _cache_.
 
-## _Options_
+> La connaissance des _roles_ que peut tenir un utilisateur a une influence directe sur les possibilités proposées par l'interface graphique qui exemple ne proposera pas de _liens / boutons / pages_ associés aux fonctionnalités _comptables_ pour une boutique pour laquelle l'utilisateur n'a pas les credentials requis. 
+
+### Périmètres d'une session _par défaut_ ou _sur demande_ (bookmarks)
+Un classe de périmètre peut être marquée _par défaut_: dans une session (synchronisée ou incognito), tous les périmètres de cette classe qu'il est possible d'instancier avec les credentials de la session sont activés pour autant que leur couple `org role` n'ait pas été décoché explicitement par l'utilisateur souhaitant restreindre (au moins temporairement) la portée de sa session.
+- pour être _par défaut_, il faut que les paramètres `$0 $1 ...` figurants dans les définitions soient tous définis comme _pk_ des credential de la classe.
+
+Les périmètres des autres classes sont _à la demande_, c'est à dire qu'ils pourront être instanciés sur une action de l'utilisateur permettant d'identifier la classe du périmètre et les paramètres du périmètre à instancier.
+- la création d'un tel périmètre `svc/id/org/$0/$1...` est un _bookmark_, un string qui permet de le construire en session à la demande.
+- pour chaque application, la _Safe Box_ d'un utilisateur détient une liste de bookmarks que potentiellement l'utilisateur pourra rendre actif au cours d'une session.
+- toutefois rendre actif un _bookmark_ requiert de vérifier que la session a bien à cet instant le ou les credentials requis: tous ne sont pas _activables_.
+
+> En mode _avion_ les périmètres accessibles étant ceux connus à la fin de la précédente session synchronisée, la question de savoir s'ils avaient été acquis _par défaut_ ou _sur demande_ n'a pas d'intérêt: ils sont absents ou présents.
+
+### Accès aux _process_ utilisables d'une session
+L'essentiel des _process métiers_ auxquels une session a accès sont contrôlés par des _données_: l'accessibilité aux périmètres donne accès aux _process_ correspondants:
+- certaines _opérations_ dans ces process peuvent requérir toutefois des credentials spécifiques ou des propriétés spécifiques d'un credential.
+- la disponibilité d'un _process_ peut être testée par l'interface graphique par l'existence, a) soit d'un périmètre, b) soit plus largement par un couple `org role` qui définit une liste de périmètres.
+
+Mais l'usage de certains process peut ne pas être lié à un périmètre, par exemple:
+- lister les _sujets_: _sujet_ est une énumération dont il n'y a pas lieu _a priori_ de restreindre l'accès, le process est peu stimulant (liste de code / libellés).
+- **accéder aux _notes_ d'un _sujet_** en revanche est plus intéressant, 
+  - soit par accès au périmètre correspondant pour un accès synchronisé,
+  - soit par un _report_: aucun périmètre n'est déclaré, mais un credential spécifique est nécessaire.
+- si l'objectif était de lister les sujets pour lesquels la session peut accéder aux notes, la liste des _sujets_ n'est pas celle de l'énumération mais elle est obtenue depuis les credentials de l'utilisateur: il n'a pas forcément accès à tous les _sujets_.
+
+En conséquence les _menus / boutons_ d'accès aux _process_ peuvent avoir un affichage contrôlé par,
+- soit l'existence d'un périmètre OU la possibilité d'instancier un périmètre.
+- soit l'existence d'un credential.
+
+En mode avion:
+- la liste des périmètres est close. On ne peut pas en instancier de nouveaux. Les process accessibles sont connus et figés pour la session.
+- la liste des credentials semble **a priori** inutile puisque la session n'accède pas au réseau (donc pas aux services distants).
+
+Toutefois elle est utile au dialogue UI pour savoir si l'utilisateur peut ou non accéder aux _process_ liés à des credentials et non à des périmètres.
+- en mode avion les données des credentials disponibles sont réduites: `svc org docCl docPk name` (seul `name` n'est pas identifiant) mais pas les clés de cryptage / signature.
+- la mémoire _cache_ dispose en conséquence de cette liste de _credential résumés_.
+
+# _Options_
 Au cours d'une session un enregistrement `options` détient:
 - les listes _potentielle_ et _effective_ des couples `[org, role]` accessibles: seule la liste _effective_ peut être éditée.
 - le code / nom de la _préférence_ d'affichage / comportement de l'interface, le code _default_ pouvant être utilisé pour appliquer toutes les valeurs / choix par défaut.
@@ -194,28 +258,17 @@ La mémoire de la session et le _Cache_ sont en conséquence plus ou moins charg
   - ils ne peuvent en aucune façon accéder aux contenus (cryptés).
 - en cours de session, l'utilisateur peut afficher, outre le volume total, un état détaillé du la _Cache_ par périmètre.
 
-## Classes de périmètres et périmètres
-Une classe de périmètres est définie,
-- `svc`: pour un service donné,
-- `id`: par un code identifiant relatif à svc,
-- `creds`: liste des credentials requis donné par une liste de couple docCl/$0
-  - `docCl`:  est le nom de la classe de documents contrôlée par le credential,
-  - `$0`: est la valeur de la pk correspondante (la cas échéant une valeur explicite comme `1`).
-- `defs`: par une **liste** de définitions dont chaque terme est de la forme:
-  - soit `docCl`: tous les documents de cette classe.
-  - soit `docCl/$0` : LE document de classe `docCl` et de pk `$0`.
-  - soit `docCl/colName/$1` : tous les documents de classe `docCl` dont la propriété `colName` vaut `$1`.
 
-`defs` apparaît comme un _template_ de définitions où S1 S2 ... peuvent être substitués par des valeurs effectives lors de l'instantiation d'un périmètre de cette classe.
-- à noter que pour chaque définition seul le dernier terme _peut_ être de la forme `$i` (mais peut être une constante explicite aussi)
 
-### Périmètre: instance d'une classe de périmètre
-La création d'un périmètre se fait en citant:
-- `svc id`: l'identifiant de sa classe.
-- `org`: l'organisation pour laquelle le périmètre est créé.
-- `[s0 s1 ...]`: les valeurs qui viennent se substituer aux `$0 $1 ...` dans `defs` (et dans `creds`).
+### Liste _potentielle_ versus _effective_ de couples `[org, role]`
+De l'ensemble des périmètres calculés on obtient un ensemble de couples `org role` (qu'il est possible de proposer à l'écran par exemple par organisation donnant la liste des rôles associés).
 
-Les credentials effectifs pour l'organisation citée sont recherchés: leur `credId` est listé dans l'instance du périmètre quand ils ont tous été trouvés, sinon le périmètre n'est pas instancié par défaut de credential.
+Pour une session donnée, possiblement en évolution au cours de la session, l'utilisateur peut déclarer une liste _effective_ de couples `org role`, sous liste de la liste _potentielle_.
+
+Bien que pouvant potentiellement accéder à plusieurs boutiques B1, B2, B3 aux fonctionnalités _vente comptabilité_, l'utilisateur _peut_ par exemple restreindre sa session courante à _comptabilité de B2_ simplement parce qu'à cet instant c'est sa préoccupation. Se faisant,
+- son interface ne lui montrera pas les pages / liens / options de menu des autres fonctionnalités (ni des autres organisations),
+- seuls les documents des périmètres ayant un de ces couples seront accessibles et synchronisés ce qui va réduire à la fois les temps de chargement et de calcul _cloud_, rendre la session plus légère et plus fluide et moins consommatrice de ressources.
+
 
 # Initialisation d'une session
 
@@ -313,3 +366,24 @@ L'utilisateur _peut_ fixer à cette occasion des **options de clôture**:
 Le _générateur de périmètre de l'application_ est invoqué à nouveau avec l'option _clôture_ pour définir les _messages_ des notifications qui restent à produire après la fermeture de la session et en particulier le texte des _messages_.
 
 Pour chaque couple `svc org` la souscription régénérée (ou supprimée) est émise au service cloud en charge.
+
+# En discussion
+L'essentiel des _process_ auxquels une session a accès sont contrôlés par des _données_: l'accessibilité aux périmètres donne accès aux _process_ correspondants:
+- certaines _opérations_ dans ces process peuvent requérir toutefois des credentials spécifiques ou des propriétés spécifiques d'un credential.
+
+L'ouverture de certains process peut ne pas être lié à un périmètre, par exemple:
+- lister les _sujets_: c'est une énumération et il n'y a pas lieu _a priori_ d'en restreindre l'accès.
+- accéder aux _notes_ d'un sujet en revanche demande l'accès au périmètre correspondant et en conséquence à la détention d'un credential associé.
+- si l'objectif était de lister les sujets pour lesquels la session peut accéder aux notes, la liste des _sujets_ n'est pas celle de l'énumération mais obtenue depuis les credentials de l'utilisateur: il n'a pas forcément accès à tous les _sujets_.
+
+En conséquence les _menus / boutons_ d'accès aux process peuvent avoir un affichage contrôlé par,
+- soit l'existence d'un périmètre OU la possibilité d'instancier un périmètre.
+- soit l'existence d'un credential.
+
+En mode avion:
+- la liste des périmètres est close. On ne peut pas en instancier de nouveaux. Les process accessibles sont connus et figés pour la session.
+- la liste des credentials est **a priori** inutile puisque la session n'accède pas au réseau (donc pas aux services distants).
+  - toutefois elle est utile pour savoir si l'utilisateur peut ou non accéder aux process liés à des credentials et non à des périmètres.
+  - en mode avion les données des credentials disponibles sont réduites: `svc org docCl docPk name` (seul `name` n'est pas identifiant) mais pas les clés de cryptage / signature.
+  - la mémoire _cache_ dispose en conséquence de cette liste de _credential résumés_.
+
