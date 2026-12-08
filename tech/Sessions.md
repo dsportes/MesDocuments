@@ -176,99 +176,127 @@ Toutefois elle est utile au dialogue UI pour savoir si l'utilisateur peut ou non
 - en mode avion les données des credentials disponibles sont réduites: `svc org docCl docPk name` (seul `name` n'est pas identifiant) mais pas les clés de cryptage / signature.
 - la mémoire _cache_ dispose en conséquence de cette liste de _credential résumés_.
 
-# _Options_
-Au cours d'une session un enregistrement `options` détient:
-- les listes _potentielle_ et _effective_ des couples `[org, role]` accessibles: seule la liste _effective_ peut être éditée.
-- le code / nom de la _préférence_ d'affichage / comportement de l'interface, le code _default_ pouvant être utilisé pour appliquer toutes les valeurs / choix par défaut.
+# Session: périmètres, bookmarks, rôles, préférences
+Le comportement d'une session est réglé par quatre données:
+- **périmètres _par défaut_**: tous les périmètres marqués _par défaut_ que l'existence des credentials rend activables.
+- **bookmarks**: les périmètres explicitement créés par l'utilisateur au cours de la session et des sessions antérieurs. Chaque périmètre est coché actif ou inactif.
+- **org / rôles**: la liste des couples `org role` des périmètres par défaut. Les périmètres par défaut ayant ce couple `org role` sont actifs si le rôle est coché, sinon ils sont inactifs.
+- le code de la **_préférence_ d'affichage / comportement** de l'interface, le code _default_ pouvant être utilisé pour appliquer toutes les valeurs / choix par défaut.
 
-L'enregistrement `options`:
-- est présent en mémoire d'une session,
-- le dernier état utilisé est sauvegardé dans la _Safe Box_ de l'utilisateur, s'il le souhaite, en modes _synchronisé / incognito_,
-- le dernier état utilisé sur un terminal est sauvegardé, s'il le souhaite, en _Cache_ de l'utilisateur en modes _synchronisé / avion_.
+### En modes synchronisé et incognito
+- La liste des périmètres par défaut est calculée depuis les credentials de la session.
+- la liste des bookmarks est obtenue de la _Safe Box_ où chacun est marqué actif / inactif. Pour chacun un indicateur _inhibé_ est calculé en session si le / les credentials associés sont ou non disponible en session.
+  - en mode synchronisé, la mémoire _cache_ de l'application pour l'utilisateur spécifie si le bookmark y est cité, s'il est actif ou non, information qui prévaut sur celle de la _Safe Box_.
+- la liste des `org role` est calculée depuis les périmètres par défaut, l'état actif est tiré de la liste stocké en _Safe Box_.
+  - en mode synchronisé, la mémoire _cache_ de l'application pour l'utilisateur spécifie pour chaque couple `org role` cité, s'il est actif ou non, information qui prévaut sur celle de la _Safe Box_.
+- la préférence d'affichage est obtenue de la _Safe Box_.
+  - en mode synchronisé, si la mémoire _cache_ spécifie un code de préférence c'est celui-ci qui est retenu. 
 
-**Options selon les différents modes:**
-- en mode _incognito_, `options` est obtenu de la _Safe Box_.
-- en mode _avion_, `options` est obtenu de _Cache_.
-- en mode _synchronisé_, `options` est obtenu par fusion des enregistrement obtenus de _Cache_ et de _Safe Box_, l'état fusionné est sauvegardé en _Cache_ à l'ouverture de la session.
+**En cours de session:**
+- l'ajout / retrait de credentials:
+  - modifie éventuellement la liste des périmètres par défaut:
+    - en mode synchronisé cette liste est enregistrée en _cache_ de l'application pour l'utilisateur.
+  - modifie éventuellement la liste des `org role` de la session.
+  - peut modifier le status des bookmarks (inhibé ou non) ce qui peut rendre accessible / inaccessible certains périmètres.
+- cocher / décocher un couple org role modifie le status actif / inactif de périmètres.
+  - en mode synchronisé, la liste des org role actif est enregistrée en cache de l'application.
+- ajouter / supprimer ou modifier le status d'un bookmark,
+  - met à jour la _Safe Box_,
+  - met à jour la liste des périmètres actifs.
+- le changement de _préférences_:
+  - est ou non enregistré dans la Safe Box_ de l'utilisateur selon son choix.
+  - en mode synchronisé, est ou non enregistré dans la Safe Box_ de l'utilisateur selon son choix.
 
-**Règles de _fusion_:**
-- la liste _potentielle_ étant calculée depuis les credentials depuis _Safe Box_ n'est pas éditable, celle de _Cache_ est ignorée.
-- si la liste _effective_ en _Cache_ existe, elle est préférée à celles de _Safe Box_: elle est _normalisée_, les couples `[org, role]` absents de la liste potentielle sont supprimés de la liste _effective_.
+En règle générale toute modification de la liste des périmètres actifs est répercutée en mode synchronisé dans la mémoire cache de l'application pour l'utilisateur.
+
+### En mode avion
+Sont obtenues de la _cache_ de l'utilisateur: 
+- la liste des credentials (résumé, sans les clés),
+- la liste des périmètres actifs,
+- les _préférences_.
+
+En cours de session, seules les préférences peuvent être mises à jour et enregistrées (sur décision de l'utilisateur) dans sa _cache_. 
 
 # Synchronisation des _périmètres_ dans une session
-La liste des périmètres est calculée depuis les _credentials_ obtenus de la _Safe Box_ : toutefois en mode _avion_ elle est lue de _Cache_.
-- en session _synchronisée_ cette liste est sauvegardée en _Cache_ afin d'être rendue disponible en mode _avion_ sur ce terminal.
+Rappel:
+- la liste des périmètres est calculée depuis les _credentials_ obtenus de la _Safe Box_ (en mode _avion_ elle est lue de _cache_).
+- en session _synchronisée_ cette liste est sauvegardée en _cache_ afin d'être rendue disponible en mode _avion_ sur ce terminal.
 
 ### État d'une définition en _DocStore_
 L'état de chaque _définition_ est enregistré en _DocStore_ dans un item unique par définition. Les propriétés sont les suivantes:
-- `sat`: _service assertion time_. La plus récente synchronisation effectuée sur cette définition a eu lieu lors d'une opération de date-heure `dh` qui est inscrite en tant que `sat`. A cette date-heure `sat` le service affirme que le document / collection avait bien la version `sv` et que le contenu a été transmis en résultat (si la session n'en détenait qu'une version antérieure ou pas du tout).
+- `sat`: _service assertion time_. La plus récente synchronisation effectuée sur cette définition a eu lieu lors d'une opération de date-heure `dh` qui est inscrite en tant que `sat`. A cette date-heure `sat` le service **affirme** que le document / collection avait bien la version `sv` et que le contenu a été transmis en résultat (si la session n'en détenait qu'une version antérieure ou pas du tout).
 - `sv`: version du document / collection détenue par le service à la date-heure `sat`.
-- `lat`: date-heure sat du document / collection lors de la dernière sauvegarde locale en Cache.
+- `lat`: date-heure `sat` du document / collection lors de la dernière sauvegarde locale en Cache.
 - `lv`: version du document / collection sv lors de la dernière sauvegarde locale en Cache.
 - `syncSt`: propriété fugitive au cours d'une synchronisation:
-  - 0: ne fait pas l'objet d'une requête de synchronisation,
-  - 1: fait l'objet d'une requête de synchronisation en queue, 
-  - 2: fait l'objet d'une requête de synchronisation qui a été postée mais n'est pas encore revenu.
+  - 0: ni en file d'attente, ni demandée au service
+  - 1: en file d'attente,
+  - 2: demandée au service mais pas revenue,
+  - 3: demandée au service et revenue,
+  - 4: une notification de changement a été reçu, à resynchroniser.
+
 
 ### `fetch` : état d'un périmètre en _DocStore_
-- **inactif**: le périmètre n'est PAS enregistré en _DocStore_, il n'a jamais fait l'objet d'une demande `fetch`.
-- **actif**: dès qu'un périmètre fait l'objet d'une demande `fetch`,
-  - il devient _actif_,
-  - il est enregistré en _DocStore_ avec une propriété `lastSync` à 0.
-  - _sauf en mode avion_, la session régénère la liste des abonnements aux documents / collections pour tenir compte de ceux qui n'étaient pas abonnés et nouvellement requis.
-  - _sauf en mode incognito_, ses définitions sont chargées depuis Cache: ainsi le _DocStore_ possède déjà chargé, tout ou partie de ses documents et collections, mais dans un état possiblement retardé et à vérifier.
-  - _sauf en mode avion_, tous les documents / collections font l'objet d'une demande de _synchronisation_.
+Deux propriétés qualifie l'état de synchronisation d'un périmètre:
+- `status`:
+  - 0-inactif: le périmètre n'a jamais fait l'objet d'une demande `fetch`.
+  - 1-inscrit (pas encore abonné): dès qu'un périmètre a fait l'objet d'une demande `fetch` il devient _actif_,
+  - 2-abonné: le périmètre est abonné, des notifications peuvent parvenir concernant des mises à jour de ses _définitions_.
+  - 3-synchronisation demandée au moins une fois.
+- `[min, last]`
+  - `min` : si non 0 toutes les définitions ont été synchronisées (`sat`) pour la dernière fois à la date-heure `min` ou au-delà.
+  - `last`: date-heure de synchronisation (sat) la plus récente des définitions. 
+
+En d'autres termes si `min` n'est pas 0, toutes les définitions ont été synchronisées entre `min` et `max`.
+
+**Remarques sur le début de session et en cours de session:**
+- _sauf en mode avion_, la session régénère la liste des abonnements aux documents / collections pour tenir compte de ceux qui n'étaient pas abonnés et nouvellement requis.
+- _sauf en mode incognito_, en début de session ses définitions sont chargées depuis la mémoire _cache_ de l'application pour l'utilisateur: ainsi le _DocStore_ possède déjà chargé, tout ou partie de ses documents et collections, mais dans un état possiblement retardé et à vérifier.
+- _sauf en mode avion_, tous les documents / collections font l'objet d'une demande de _synchronisation_.
 
 Une _synchronisation_ prend du temps: pour un périmètre donné, elle peut faire l'objet de plus d'une requête, ce qui fait que **l'état** d'un périmètre ne peut être connu qu'à l'issue des requêtes successives, et non immédiatement après le `fetch`.
 
-### `listen`: attente qu'un périmètre soit _synchronisé_
-Quand la session effectue un fetch sur un (ou des) périmètres, les documents / collections de chaque périmètre sont certes _techniquement_ présents en mémoire mais,
+#### Option `waiting` d'un `fetch`
+Quand la session effectue un fetch sur un ou des périmètres, les documents / collections de chaque périmètre sont certes _techniquement_ présents en mémoire mais,
 - possiblement vide de données,
-- quand données il y a, potentiellement retardées, et de ce fait plus ou moins incohérentes entre elles.
+- quand données il y a, elles sont potentiellement retardées, et de ce fait plus ou moins incohérentes entre elles.
 
-Pour qu'un périmètre soit raisonnablement _affichable / interprétable_, la session effectue un appel `listen` qui reste bloqué jusqu'à ce que tous les documents / collections du périmètre aient été a minima synchronisé une fois. Le retour d'un `listen` est la `lastSync` du périmètre: 
-- c'est la plus petite des valeurs des sat des documents / collections du périmètre:
-  - le périmètre a subi une synchronisation _complète_ de **toutes ses définitions** à cette date-heure (même si certains de ses documents / collections peuvent avoir été synchronisés après).
+Pour qu'un périmètre soit raisonnablement _affichable / interprétable_, la session effectue un appel `fetch waiting` qui reste bloqué jusqu'à ce que tous les documents / collections du périmètre aient été a minima synchronisés une fois. 
+- Au retour les propriétés `[min, last]` du périmètre donnent l'information plus fine des date-heures de synchronisation effectives des documents et collections.
 
-> Quand `lastSync` est non 0, le périmètre a été synchronisé en totalité au moins une fois.
+### _Watch_ d'un périmètre: `setPerimeterWatcher` / `cancelPerimeterWatcher`
+On peut poser un _watcher_ sur un périmètre `p` en spécifiant une fonction `action` à invoquer à chaque fois que le périmètre `p` changera de contenu: mise à jour de ses documents, ou de ses collections ou des documents de ses collections.
 
-#### _Watch_ d'un périmètre
-Le `listen` sur un périmètre a un argument _optionnel_ `lastTime`:
-- le `listen` ne rendra le `lastSync` du périmètre **que quand cette valeur sera postérieure à `lastTime`**.
-- en rappelant indéfiniment `listen` en lui présentant en argument comme `lastTime` le `lastSync` retourné la fois précédente, on réalise un **Watcher** qui peut effectuer un traitement à chaque mise à jour d'un document / collection du périmètre.
-- ces changements peuvent avoir pour origine indifféremment, soit la session elle-même, soit une autre session, soit même un traitement asynchrone périodique du service.
+Ces changements peuvent avoir pour origine indifféremment, soit la session elle-même, soit une autre session, soit même un traitement asynchrone périodique du service.
+
+Le retour de `setPerimeterWatcher` est un ID qui permet de détruire le _watcher_ (en particulier en sortant de la vue qui l'a posé).
+
+La fonction `action` reçoit en argument:
+- l'ID du _watcher_ qui a été déclenché,
+- le périmètre dont la mise à jour a causé le déclenchement,
+- `[min, last]`, le `[min, last]` de ce périmètre après le déclenchement.
 
 ## Cycle de vie des périmètres au cours d'une session
-Le contenu d'un périmètre est généré par une méthode de l'application à partir de chaque _credential_ de l'utilisateur.
+Les _classes de périmètres_ sont définies de manière déclarative (comme une _configuration_) statiquement pour chaque service de l'application.
 
-Un périmètre peut être déclaré _avion_:
-- en mode _synchronisé_ il fera l'objet en début de session d'un `fetch` (avant toute demande) pour autant que son couple `org role` fasse partie des options: l'objectif est de _pré-charger en Cache_ toutes les données utilisables en mode _avion_ et de lancer une synchronisation au plus tôt de celles-ci.
-- dans les autres modes la session attend les demandes de `fetch` provenant de l'interface avec l'utilisateur sans préchargement en début de session.
+En début de session, 
+- les instances de périmètres _par défaut_ sont générées en fonction des credential de la session:
+  - la mise à jour des credentials peut modifier la liste des périmètres générés.
+  - ils sont actifs / inactifs selon que leur `org, role` (qui ouvre / ferme une fonctionnalité pour une organisation) a été coché ou décoché par l'utilisateur.
+  - s'ils sont _actifs_ un _fetch_ est demandé pour eux afin que leur contenu soit disponible au plus tôt sans avoir besoin d'avoir fait une demande explicite.
+- les _périmètres sur demande_ sont générés à la demande de l'utilisateur et sont conservés en tant que _bookmarks_.
+  - ile peuvent être activés / désactivés individuellement par l'utilisateur.
 
-Si la liste des périmètres est calculée avant d'ouvrir une session, elle peut aussi être recalculée en cours de session si la liste des _credentials_ change. 
-- des périmètres peuvent être _ajoutés_ par rapport à la liste actuelle et donner lieu à modification d'abonnement et à des demandes de synchronisation.
-- des périmètres peuvent être _supprimés_: toutefois les documents / collections devenus _inutiles_ ne sont pas purgés de _Cache_. 
-  - ils pourraient être ultérieurement être redemandés,
-  - au pire ils finiront par disparaître par _obsolescence_ en ayant une date d'assertion trop vieille.
+En mode synchronisé, quand un périmètre est inactivé il n'est plus synchronisé. Les documents / collections devenus a priori _inutiles_ ne sont pas purgés de la _cache_:
+- ils pourraient être ultérieurement être redemandés,
+- au pire ils finiront par disparaître par _obsolescence_ en ayant une date d'assertion trop vieille.
 
-La mémoire de la session et le _Cache_ sont en conséquence plus ou moins chargés selon l'historique des sessions exécutées sur le terminal:
+La mémoire de la session et la mémoire _cache_ de l'application pour l'utilisateur sont en conséquence plus ou moins chargés selon l'historique des sessions exécutées sur le terminal:
 - l'état de la mémoire de la session peut être affiché sur demande en cours de session.
-- HORS session, le _volume utile_ de chaque _Cache_ des utilisateurs ayant déclaré ce terminal de confiance est calculable. Ceux-ci sont censés se connaître et avoir confiance entre eux:
-  - ils peuvent supprimer des bases quand ils jugent que le volume occupé sur le terminal est excessif, ce qui ne détruit aucun document, ceux-ci étant toujours disponibles dans le _services cloud_
+- HORS session, le _volume utile_ de chaque _cache_ des utilisateurs ayant déclaré ce terminal de confiance est calculable. Ceux-ci sont censés se connaître et avoir confiance entre eux:
+  - ils peuvent supprimer des bases quand ils jugent que le volume occupé sur le terminal est excessif, ce qui ne détruit aucun document, ceux-ci étant toujours disponibles dans le _services cloud_.
   - ils ne peuvent en aucune façon accéder aux contenus (cryptés).
-- en cours de session, l'utilisateur peut afficher, outre le volume total, un état détaillé du la _Cache_ par périmètre.
-
-
-
-### Liste _potentielle_ versus _effective_ de couples `[org, role]`
-De l'ensemble des périmètres calculés on obtient un ensemble de couples `org role` (qu'il est possible de proposer à l'écran par exemple par organisation donnant la liste des rôles associés).
-
-Pour une session donnée, possiblement en évolution au cours de la session, l'utilisateur peut déclarer une liste _effective_ de couples `org role`, sous liste de la liste _potentielle_.
-
-Bien que pouvant potentiellement accéder à plusieurs boutiques B1, B2, B3 aux fonctionnalités _vente comptabilité_, l'utilisateur _peut_ par exemple restreindre sa session courante à _comptabilité de B2_ simplement parce qu'à cet instant c'est sa préoccupation. Se faisant,
-- son interface ne lui montrera pas les pages / liens / options de menu des autres fonctionnalités (ni des autres organisations),
-- seuls les documents des périmètres ayant un de ces couples seront accessibles et synchronisés ce qui va réduire à la fois les temps de chargement et de calcul _cloud_, rendre la session plus légère et plus fluide et moins consommatrice de ressources.
-
+- en cours de session, l'utilisateur peut afficher, outre le volume total, un état détaillé de la _cache_ par périmètre.
 
 # Initialisation d'une session
 
@@ -281,15 +309,16 @@ Le choix du mode est fait AVANT authentification, en cochant / décochant les ca
 
 Si le terminal n'est pas de confiance, le mode _incognito_ est le seul choix.
 
-Remarque: en mode _sync_ et _incognito_ la Safe Box est en mémoire, pas en mode _avion_.
+Remarque: en mode _synchronisé_ et _incognito_ la Safe Box est en mémoire, pas en mode _avion_.
 
-### Étape (A) _ouverture / création_ du _Cache_ de l'application
-En mode _sync_ à tout moment le choix de la sélection _RESET Cache_, relance cette phase.
+### Étape (A) _ouverture / création_ de la base locale _cache_ de l'application pour l'utilisateur
+En mode _synchronisé_ à tout moment le choix de la sélection _RESET Cache_, relance cette phase.
 
-#### Mode _sync_
-- calcul des `périmètres` depuis tous les credentials de la _Safe Box_ et mémorisation en _Cache_.
+#### Mode _synchronisé_
+- calcul des `périmètres` _par défaut_ depuis tous les credentials de la _Safe Box_ et mémorisation en _Cache_.
 - récupération des `prefs` de la _Safe Box_ et inscription en _Cache_.
 - récupération des `options` de la _Safe Box_ et inscription en _Cache_.
+- récupération des `bookmarks` de la _Safe Box_ et inscription en _Cache_.
 
 #### Mode _avion_
 Si l'item _options_ n'existe pas en base _Cache_, c'est qu'elle vient d'être créée vide: alerte, mode impraticable faute de données et retour au _login_.
@@ -301,35 +330,38 @@ Si l'item _options_ n'existe pas en base _Cache_, c'est qu'elle vient d'être cr
 #### En fin de cette étape
 La mémoire de la session dispose:
 - des options:
-  - `[org roles]`: liste _potentielle / effective_, 
+  - `[org roles]`:, 
   - `pref`: dernière préférence choisie.
 - des **préférences**,
 - des **credentials**,
+- des **bookmarks**,
 - des **périmètres** calculés depuis ces credentials,
 - sauf en mode _incognito_ d'une base locale _Cache_.
 
 ### Étape (B) : sélection des options
 Il est proposé à l'utilisateur d'éditer s'il le souhaite,
-- la sélection effective des `[org role]` proposée,
+- la sélection effective des `[org role]` proposée (en mode avion c'est une information pas une sélection),
 - le choix de la préférence d'affichage / comportement proposée,
 - puis de valider ses choix.
 
-> Dans le cas le plus simple, après authentification l'utilisateur a un seul appui sur un bouton pour lancer sa session.
+> Dans le cas le plus simple, après authentification de l'utilisateur, un seul appui sur un bouton suffit pour lancer sa session.
 
-Depuis cette page en mode _sync_ et _incognito_ l'utilisateur peut ouvrir sa _Safe Box_ et y mener plusieurs actions. Certaines d'entre elles provoquent le retour à l'étape (B) et le ré-affichage de la sélection des options:
+Depuis cette page en mode _synchronisé_ et _incognito_ l'utilisateur peut ouvrir sa _Safe Box_ et y mener plusieurs actions. Certaines d'entre elles provoquent le retour à l'étape (B) et le ré-affichage de la sélection des options:
 - suppression de credentials,
 - édition d'une ou plusieurs préférences.
 
-### Étape (C) : initialisation de la session 
-Récupération depuis les credentials de la session de la liste des couples `svc org`, pour chaque couple, ouverture d'un _DocStore_.
+### Étape (C) : initialisation de la session
 
-#### En mode _sync_
-L'objectif est de charger le maximum de données requises en mode _avion_ dans _Cache_ (et en _DocStore_).
+#### En mode _synchronisé_
+L'objectif est de charger le maximum de données requises en mode _avion_ dans _cache_ (et en _DocStore_).
 
-De la liste des **périmètres** établie en phase (A) et des options choisies en phase (B), une liste des _périmètres à activer_ est établie et un `fetch` lancé sur celle-ci.
+De la liste des **périmètres** établie en phase (A) et des options choisies en phase (B), et de la liste des **bookmarks** une liste des _périmètres à activer_ est établie et un `fetch` lancé sur celle-ci.
+
+#### En mode _avion_
+Il n'est pas utile de lancer un fetch sur les périmètres actifs, la première demande par l'application chargera en _DocStore_ le périmètre depuis la base _cache_.
 
 ### Étape (D) : au cours de vie de la session
-Des `fetch` / `listen` sont demandés par l'application.
+Des `fetch waiting` sont demandés par l'application et / ou des _watchers_ sont posés par les vues.
 
 Lors d'un fetch, la souscription est calculée par l'application. Pour chaque `def` les paramètres éventuels de la notification à produire (titre, texte ...) sont obtenus le cas échéant en interprétant les _options_ courantes de la session.
 
@@ -366,24 +398,3 @@ L'utilisateur _peut_ fixer à cette occasion des **options de clôture**:
 Le _générateur de périmètre de l'application_ est invoqué à nouveau avec l'option _clôture_ pour définir les _messages_ des notifications qui restent à produire après la fermeture de la session et en particulier le texte des _messages_.
 
 Pour chaque couple `svc org` la souscription régénérée (ou supprimée) est émise au service cloud en charge.
-
-# En discussion
-L'essentiel des _process_ auxquels une session a accès sont contrôlés par des _données_: l'accessibilité aux périmètres donne accès aux _process_ correspondants:
-- certaines _opérations_ dans ces process peuvent requérir toutefois des credentials spécifiques ou des propriétés spécifiques d'un credential.
-
-L'ouverture de certains process peut ne pas être lié à un périmètre, par exemple:
-- lister les _sujets_: c'est une énumération et il n'y a pas lieu _a priori_ d'en restreindre l'accès.
-- accéder aux _notes_ d'un sujet en revanche demande l'accès au périmètre correspondant et en conséquence à la détention d'un credential associé.
-- si l'objectif était de lister les sujets pour lesquels la session peut accéder aux notes, la liste des _sujets_ n'est pas celle de l'énumération mais obtenue depuis les credentials de l'utilisateur: il n'a pas forcément accès à tous les _sujets_.
-
-En conséquence les _menus / boutons_ d'accès aux process peuvent avoir un affichage contrôlé par,
-- soit l'existence d'un périmètre OU la possibilité d'instancier un périmètre.
-- soit l'existence d'un credential.
-
-En mode avion:
-- la liste des périmètres est close. On ne peut pas en instancier de nouveaux. Les process accessibles sont connus et figés pour la session.
-- la liste des credentials est **a priori** inutile puisque la session n'accède pas au réseau (donc pas aux services distants).
-  - toutefois elle est utile pour savoir si l'utilisateur peut ou non accéder aux process liés à des credentials et non à des périmètres.
-  - en mode avion les données des credentials disponibles sont réduites: `svc org docCl docPk name` (seul `name` n'est pas identifiant) mais pas les clés de cryptage / signature.
-  - la mémoire _cache_ dispose en conséquence de cette liste de _credential résumés_.
-
