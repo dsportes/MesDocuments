@@ -398,3 +398,72 @@ L'utilisateur _peut_ fixer à cette occasion des **options de clôture**:
 Le _générateur de périmètre de l'application_ est invoqué à nouveau avec l'option _clôture_ pour définir les _messages_ des notifications qui restent à produire après la fermeture de la session et en particulier le texte des _messages_.
 
 Pour chaque couple `svc org` la souscription régénérée (ou supprimée) est émise au service cloud en charge.
+
+# Discussion
+
+Un _credential_ peut être un droit nommé, absolu, pour un service et une organisation:
+- svc/org/Codir : définit que son détenteur _fait partie_ des utilisateurs du Comité de Direction, c'est à dire en a les prérogatives.
+
+Un _credential_ définit pour un utilisateur U, un droit d'accès à un document ou une collection de documents, 
+- d'un service `svc` par exemple _AS2_,
+- pour une organisation `org` par exemple _demo_,
+- de classe `docCl` par exemple _Auteur_.
+- _cible_:
+  - soit `` : tous les auteurs
+  - soit `pk(p1, p2 ...)` - l'auteur ayant une _clé primaire_ citée.
+  - soit `section(p1, p2 ...)` - les auteurs dont la _section_ a l'identification citée.
+- `restr` : si l'accès est _restreint_ les données regroupées sous la propriété `RA` du document ne sont pas accessibles.
+- `label`: texte lisible représentatif de la _cible_, par exemple _Émile Zola_.
+- `pseudo`: nom sous lequel le détenteur U du credential veut apparaître aux autres détenteurs de credentials de même cible _svc/org/docCl/cible_
+
+Un _credential_ est exprimé en deux parties:
+- _classe_ : `svc/org/docCl/pk`
+  - par exemple: `AS2/demo/Auteur/pk` ou `AS2/demo/Auteur/section`
+- _cible_ : [a1, a2 ...]
+  - par exemple: ['Zola'], ['roman'].
+
+Deux visions du credential:
+- attaché à UN document (par _pk_): ses clés publiques _peuvent_ être être embarquées dans LE document.
+- couvrant une collection de documents: ses clés publiques DOIVENT figurer dans un document Credential distinct.
+
+Credential:
+- identifiant: classe + cible
+- côté _utilisateur_:
+  - clés privées de signature et décryptage.
+- côté _service_:
+  - clés publiques de vérification et cryptage.
+  - props: propriétés définissant l'application:
+    - limit: dh limite d'existence du credential.
+    - susp: { start, end } suspension de la validité du credential.
+    - etc.
+
+name ?
+
+Connaissance d'un credential par les autres utilisateurs:
+
+
+
+
+### Classe de périmètre
+Une classe de périmètres est un _template / prototype_ qui permet de définir des instances de périmètres par simple déclaration de quelques paramètres. Une classe peut être vue comme un fonction génératrice d'instances ayant un même prototype. 
+
+Les propriétés d'une classe sont:
+- `svc`: son service,
+- `id`: son code identifiant (relatif à `svc`),
+- `role`: un code de regroupement permettant de désigner une liste de périmètres.
+- `creds`: une liste des credentials requis pour accéder à une instance donnée de  périmètre. Cette liste a la forme `(a1 | a2 | a3) , (b1, b2)`:
+  - dans cet exemple **deux** credentials doivent être disponibles:
+    - un credential `a1` OU `a2` ou `a3`.
+    - ET un credential `b1` OU `b2`.
+    - chaque `ai / bi` est de la forme `docCl/$0`:
+      - `docCl`:  est le nom de la classe de documents contrôlée par le credential,
+      - `$0`: est la valeur de la `docPk` correspondante d'un document de cette classe: 
+        - une valeur explicite est possible pour cibler un document précis.
+        - la valeur `1` correspond au credential protégeant toutes les instances de documents.
+- `defs`: une **liste** de définitions dont chaque terme identifie un document ou une collection de documents, chaque définition étant de la forme:
+  - soit `docCl`: tous les documents de cette classe.
+  - soit `docCl/$0` : LE document de classe `docCl` et de pk `$0`.
+  - soit `docCl/colName/$1` : tous les documents de classe `docCl` dont la propriété `colName` vaut `$1`.
+
+`defs` est un _template_ de définitions où `$0 $1 ...` ont vocation à être substitués par des valeurs effectives lors de l'instantiation d'un périmètre de cette classe.
+- pour chaque définition seul le dernier terme _peut_ être de la forme `$i` (mais peut être une constante explicite aussi)

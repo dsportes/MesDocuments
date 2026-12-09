@@ -684,8 +684,11 @@ En conséquence dans une session d'application, un credential en _Safe Box_ peut
 - sauf sur certaines propriétés explicitement déclarées modifiables librement par U, U ne peut pas y intervenir directement et doit passer par une opération, bref U ne maîtrise pas lui-même son propre pouvoir exact.
 
 `props.limit`
-- par convention définit par une _epoch en secondes_ la date-heure limite de validité du credential.
+- par convention définit par une _epoch en minutes_ la date-heure limite de validité du credential.
 - une opération peut mettre à jour cette valeurs.
+
+`props.susp` 
+- `{ start, end }` : la validité du credential est _suspendue_ entre ces deux _epochs en minutes_.
 
 `props.xxx`
 - ces propriétés sont les paramètres utilisés par les opérations opérant sur le document (seuils, flags diverses, dates de valeurs, etc.).
