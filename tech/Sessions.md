@@ -412,15 +412,12 @@ Un _credential_ définit pour un utilisateur U, un droit d'accès à un document
   - soit `` : tous les auteurs
   - soit `pk(p1, p2 ...)` - l'auteur ayant une _clé primaire_ citée.
   - soit `section(p1, p2 ...)` - les auteurs dont la _section_ a l'identification citée.
-- `restr` : si l'accès est _restreint_ les données regroupées sous la propriété `RA` du document ne sont pas accessibles.
-- `label`: texte lisible représentatif de la _cible_, par exemple _Émile Zola_.
-- `pseudo`: nom sous lequel le détenteur U du credential veut apparaître aux autres détenteurs de credentials de même cible _svc/org/docCl/cible_
 
 Un _credential_ est exprimé en deux parties:
-- _classe_ : `svc/org/docCl/pk`
-  - par exemple: `AS2/demo/Auteur/pk` ou `AS2/demo/Auteur/section`
-- _cible_ : [a1, a2 ...]
-  - par exemple: ['Zola'], ['roman'].
+- _sa classe_ : `svc/docCl/conName
+  - par exemple: `AS2/Auteur/pk` ou `AS2/Auteur/section`
+- _sa cible_ : [org, a1, a2 ...]
+  - par exemple: ['demo', 'Zola'], ['demo', 'roman'].
 
 Deux visions du credential:
 - attaché à UN document (par _pk_): ses clés publiques _peuvent_ être être embarquées dans LE document.
@@ -430,18 +427,109 @@ Credential:
 - identifiant: classe + cible
 - côté _utilisateur_:
   - clés privées de signature et décryptage.
+  - name: nom / code lisible par le détenteur de la _cible_ du credential.
 - côté _service_:
   - clés publiques de vérification et cryptage.
   - props: propriétés définissant l'application:
     - limit: dh limite d'existence du credential.
     - susp: { start, end } suspension de la validité du credential.
+    - pseudo: pseudo / trigramme de l'utilisateur vis à vis des autres utilisateurs ayant un credential sur le même document. 
     - etc.
 
-name ?
+Exemples
 
-Connaissance d'un credential par les autres utilisateurs:
+Section: énumération
+
+Sujet: énumération
+
+Auteur:
+- pk: [autid]
+- section: [section] - Section - mutable
+
+Publication:
+- pk: [pubid]
+- auteur: [autid] - Auteur
+- sujets: [sujets] - Sujet - mutable, liste
+
+Note: 
+- pk: [noteid]
+- pub: [pubid] - Publication
+- auteur: [autid] - Auteur
+
+Col: Auteur
+- documents de la classe Auteur
+- Classe de credential admise: !Redac/1
+  - Si Redac/1
+    - propriétés SAUF _AR_
+
+Col: Auteur/section {section}
+- documents de la classe Auteur dont la propriété _section_ vaut section.
+- Classes de credential admises: !Redac/section !Redac/1
+  - Si Redac {section}
+    - propriétés SAUF _AR_  
+  - Si Redac/1
+    - propriétés SAUF _AR_
+
+Doc: Auteur {autid}
+- document Auteur dont la pk est {autid}
+- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
+  - Si Auteur/pk {autid}
+    - toutes propriétés
+  - Si Auteur/section Auteur{autid}.section
+    - propriétés SAUF _AR_
+  - Si Redac/1
+    - propriétés SAUF _AR_
+
+Col: Publication/auteur {autid}
+- collection des documents Publication dont _auteur_ est la pk d'un Auteur
+- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
+  - Si Auteur/pk {autid}
+    - toutes propriétés des publications.
+  - Si Auteur/section Auteur({autid}).section
+    - propriétés SAUF _AR_
+  - Si Redac/1
+    - propriétés SAUF _AR_
+
+Col: Publication/sujets {sujet}
+- collection des documents Publication dont une des valeurs de _sujets_ vaut _sujet_
+- Classe de credentials admises: Publication:sujet !CoDir/1
+  - Si Publication:sujet {sujet}
+    - toutes propriétés
+  - Si CoDir/1
+    - propriétés SAUF _AR_
+
+Def: Note/pubaut {autid}
+- collection des documents Note dont _pubaut_ est la pk d'un Auteur
+- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
+  - Si Auteur/pk {autid}
+    - toutes propriétés
+  - Si Auteur/section Auteur({autid}).section
+    - propriétés SAUF _AR_
+  - Si Redac/1
+    - propriétés SAUF _AR_
+
+Def: Note/pub {pubid}
+- collection des documents Note dont _pub_ est la pk d'une Publication
+- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
+  - Si Auteur/pk Publication({pubid}).auteur
+    - toutes propriétés
+  - Si Auteur/section Publication({pubid}).auteur.section
+      Publication({pubid}) est une publication p
+      p.auteur est un Auteur a
+      a.section est une Section
+    - propriétés SAUF _AR_
+  - Si Redac/1
+    - propriétés SAUF _AR_
 
 
+
+Def: Note/sujet {sujet}
+- collection des documents Note dont _sujet_ est un terme de l'énumération Sujet
+- Classe de credentials admises: Publication:sujet !CoDir/1
+  - Si Publication:sujet {sujet}
+    - toutes propriétés
+  - Si CoDir/1
+    - propriétés SAUF _AR_
 
 
 ### Classe de périmètre
