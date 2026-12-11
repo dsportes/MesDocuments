@@ -438,23 +438,115 @@ Credential:
 
 Exemples
 
-Section: énumération
+### Déclaration des énumérations
+Une énumération est une liste de couples [code, libellé]:
+- le code est _immuable_, garder la même sémantique au cours de la vie de l'énumération. C'est lui qui est référencé dans les documents.
+- le libellé ne sert qu'à l'affichage / impression humaine et peut être changé sans perturber la logique applicative.
 
-Sujet: énumération
+La liste peut être mise à jour dynamiquement au cours de la vie des services.
 
-Auteur:
-- pk: [autid]
-- section: [section] - Section - mutable
+Une énumération peut être déclarée:
+- in extenso dans l'application, applicable à toutes les organisations (compilée dans le code des applications).
+- extérieurement par un service qui peux fournir une liste,
+  - soit applicable à toutes les organisations la mise à jour de la liste ne peut être faite que par un administrateur technique.
+  - soit spécifique d'une seule organisation. Le _credential_ de _manager de l'organisation_ requis pour mise à jour de la liste est cité. Plusieurs énumérations peuvent référencer le même credential.
 
-Publication:
-- pk: [pubid]
-- auteur: [autid] - Auteur
-- sujets: [sujets] - Sujet - mutable, liste
+`Descr.enum(svc: string, enumName: string, enumCred: string, enum?:[[string, string]])`
 
-Note: 
-- pk: [noteid]
-- pub: [pubid] - Publication
-- auteur: [autid] - Auteur
+_Exemples:_
+
+  Descr.enum('AS2', 'Section', '',
+    enum: [["01","Académiques"],
+      ["02","F/H politiques"],
+      ["10","Romanciers"],
+      ["20","VIPs"],
+      ["30","Presse"]])
+
+  Descr.enum('AS2', 'Sujet', 'CoDir')
+
+## Déclaration des classes de documents
+
+Flags:
+- M : mutable. Propriété de _collection_ pouvant changer de valeur au cours de la vie du document.
+- L : liste. Propriété de _collection ou index_ string multivaluée.
+- U : unicité de valeur pour la propriété dans l'ensemble des documents.
+- H : hash. La valeur string (_les_ avec le flag L) est hachée en index / collection.
+- S : string. La propriété index (mono terme) supporte les comparaisons d'ordre.
+- I : integer. La propriété index (mono terme) supporte les comparaisons d'ordre.
+- F : float. La propriété index (mono terme) supporte les comparaisons d'ordre.
+- E : credentials embarqués dans la propriété `embedCreds`.
+
+`Descr.doc(hdr, cols, indexes)`
+- `hdr: {svc: string, docCl: string, pk: string, flags: string}`
+  - `svc`: code du service
+  - `docCl`: nom de la classe du document.
+  - `pk`: primary key. propriétés de la clé primaire séparées par _ (`p1` `p2_p3` ...) 
+  - `flags`:
+    - H : la clé primaire est hachée.
+    - E : le document embarque les credentials.
+- `cols: { 'p1_p2': 'ML', 'p3: '' }`
+  - une entrée par _collection_ donnant la propriété `p1` ou le tuple `p2_p3` des propriétés identifiantes séparées par _.
+  - _valeur_: flags associés M L H.
+- `indexes: { 'p1_p2': 'ML', 'p3: '' }`
+  - une entrée par _index_ donne la propriété `p1` ou le tuple `p2_p3` des propriétés indexé  séparées par _.
+  - _valeur_: flags associés S I F L H HL.
+    - Propriété `p1`
+      - S I F : string integer float (comparaisons d'égalité et d'ordre).
+      - L : liste de strings hachés. (opérateur IN)
+    - Propriété `p1` ou tuple `p2_p3` de propriétés: 
+      - H : valeur hachée (opérateur d'égalité).
+      - T : valeur hachée avec test d'existence libre (sans credential). 
+
+_Exemples:_
+
+    Descr.doc( 
+      { svc: 'AS2', docCl: 'Auteur', pk: 'autid', flags: 'E' },
+      { section: 'M'},
+      { nomAuteur: 'H'})
+
+    Descr.doc( 
+      { svc: 'AS2', docCl: 'Publication', pk: 'pubid', flags: '' },
+      { autid: '', sujets: 'LM'},
+      { volume: 'I'})
+
+    Descr.doc( 
+      { svc: 'AS2', docCl: 'Note', pk: 'pubid', flags: '' },
+      { pubid: '', autid: ''},
+      { })
+
+### UDR (Universal Document Reference) et UCR (Universal Collection Reference)
+- Une UDR (Universal Document Reference) désigne exactement UN document (existant ou non).
+- Une UCR (Universal Collection Reference) désigne exactement une collection de documents (vide ou non).
+
+Le _modèle_ d'une UR décrit une famille de UDR ou UCR dont les éléments ne différant que par les _arguments_ appliqués au modèle. Exemple:
+- Modèle d'UDR: `AS2/Auteur/`
+  - désigne pour le service `AS2` le document d'une organisation _org_ de classe `Auteur` dont la clé primaire sera fixée pour chaque UDR suivant ce modèle.
+- UDR: `'AS2/Auteur/', { org: 'doda', autid: '234ERT3' }`
+  - désigne l'UDR obtenue en associant au modèle les arguments attendus _org_ et _autid_.
+  - _autid_ : propriété de la _pk_ de Auteur. 
+  - Si la pk avait été `section_autid` on aurait eu pour UDR `'AS2/Auteur/', { org: 'doda', section: '10', autid: '234ERT3' }` 
+
+La définition d'une UDR est le couple,
+- d'un string donnant son modèle,
+- d'un objet dont les propriétés donnent les arguments. L'argument _org_ est systématique, les autres dépendent de chaque modèle.
+
+#### Modèles des UDR
+Ils sont de la forme `svc/docCl/`
+- `svc/docCl/` : nom de la classe de documents pour le service svc.
+- les arguments d'une UDR sera de la forme `{ org: '..., autid: '...' }` puisque autid est la propriété de la pk de Auteur.
+
+#### Modèle des UCR
+Modèle 1 : ils sont de la forme `svc/docCl`
+- Collection de toutes les instances des documents de classe docCl.
+- `svc/docCl` : nom de la classe de documents pour le service svc.
+- l'argument d'une UCR est de la forme `{ org: '..., autid: '...' }`.
+
+Modèle 2 : il est de la forme `svc/docCl/p1_p2`
+- Collection de toutes les instances des documents de classe docCl dont le tuple de propriété `p1_p2` a une valeur fixée (ce peut être une seule propriété `p1` plutôt q'un tuple `p1_p2`).
+- `svc/docCl` : nom de la classe de documents pour le service svc.
+- l'argument d'une UCR  est de la forme `{ org: '...', p1: '...', p2: '...'}`.
+
+
 
 Col: Auteur
 - documents de la classe Auteur
