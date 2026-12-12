@@ -484,9 +484,14 @@ Flags:
   - `flags`:
     - H : la clé primaire est hachée.
     - E : le document embarque les credentials.
-- `cols: { 'p1_p2': 'ML', 'p3: '' }`
+- `cols: { 'p1_p2@pkOf': 'ML', 'p3: '' }`
   - une entrée par _collection_ donnant la propriété `p1` ou le tuple `p2_p3` des propriétés identifiantes séparées par _.
-  - _valeur_: flags associés M L H.
+    - @pkOf: facultatif. Classe de document dont la propriété est clé primaire (clé étrangère).
+  - _valeur_: flags associés M L H U.
+    - M : mutable, peut changer de valeur au cours de la vie du document.
+    - L : liste (multivaluée) de valeurs terminées par point-virgule.
+    - U : unicité de valeur pour la propriété dans l'ensemble des documents.
+    - H : hash. La valeur (chaque valeur avec le flag L) est hachée.
 - `indexes: { 'p1_p2': 'ML', 'p3: '' }`
   - une entrée par _index_ donne la propriété `p1` ou le tuple `p2_p3` des propriétés indexé  séparées par _.
   - _valeur_: flags associés S I F L H HL.
