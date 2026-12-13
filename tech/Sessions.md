@@ -480,77 +480,110 @@ Flags:
 - `hdr: {svc: string, docCl: string, pk: string, flags: string}`
   - `svc`: code du service
   - `docCl`: nom de la classe du document.
-  - `pk`: primary key. propriétés de la clé primaire séparées par _ (`p1` `p2_p3` ...) 
-  - `flags`:
-    - H : la clé primaire est hachée.
-    - E : le document embarque les credentials.
-- `cols: { 'p1_p2@pkOf': 'ML', 'p3: '' }`
-  - une entrée par _collection_ donnant la propriété `p1` ou le tuple `p2_p3` des propriétés identifiantes séparées par _.
-    - @pkOf: facultatif. Classe de document dont la propriété est clé primaire (clé étrangère).
+  - `pk`: primary key. Noms des propriétés de la clé primaire séparés par / (`p1` `p2/p3` ...) 
+  - `hash`: si _true_ la clé primaire est hachée.
+- `cols: { 'p1/p2@pkOf': 'ML', 'p3: '' }`
+  - une entrée par _collection_ donnant la propriété `p1` ou le tuple `p2/p3` des propriétés identifiantes séparées par _.
+    - `@pkOf`: facultatif. Classe de document dont la propriété est clé primaire (clé étrangère).
   - _valeur_: flags associés M L H U.
     - M : mutable, peut changer de valeur au cours de la vie du document.
-    - L : liste (multivaluée) de valeurs terminées par point-virgule.
+    - L : liste (multivaluée) de valeurs _clés_ terminées par point-virgule.
     - U : unicité de valeur pour la propriété dans l'ensemble des documents.
     - H : hash. La valeur (chaque valeur avec le flag L) est hachée.
-- `indexes: { 'p1_p2': 'ML', 'p3: '' }`
-  - une entrée par _index_ donne la propriété `p1` ou le tuple `p2_p3` des propriétés indexé  séparées par _.
-  - _valeur_: flags associés S I F L H HL.
-    - Propriété `p1`
+- `indexes: { 'p1/p2': 'ML', 'p3: '' }`
+  - une entrée par _index_ donne, le nom de la propriété `p1` ou le tuple `p2/p3` des noms des propriétés séparées par /.
+    - Index sur _valeur_: propriété `p1` (pas tuple).
       - S I F : string integer float (comparaisons d'égalité et d'ordre).
       - L : liste de strings hachés. (opérateur IN)
-    - Propriété `p1` ou tuple `p2_p3` de propriétés: 
+    - Index sur _clé_: propriété `p1` ou tuple `p2/p3` de propriétés: 
       - H : valeur hachée (opérateur d'égalité).
-      - T : valeur hachée avec test d'existence libre (sans credential). 
+
+Les valeurs des propriétés _clés_ sont des _string_ où le caractère / est interdit:
+- la valeur _hachée_ pour un tuple p1/p2/... est `hash court(v1/v2/...)`
 
 _Exemples:_
 
     Descr.doc( 
-      { svc: 'AS2', docCl: 'Auteur', pk: 'autid', flags: 'E' },
-      { section: 'M'},
+      { svc: 'AS2', docCl: 'Auteur', pk: 'autid' },
+      { section@Section: 'M'},
       { nomAuteur: 'H'})
 
     Descr.doc( 
-      { svc: 'AS2', docCl: 'Publication', pk: 'pubid', flags: '' },
-      { autid: '', sujets: 'LM'},
+      { svc: 'AS2', docCl: 'Publication', pk: 'pubid' },
+      { autid@Auteur: '', sujets: 'LM'},
       { volume: 'I'})
 
     Descr.doc( 
-      { svc: 'AS2', docCl: 'Note', pk: 'pubid', flags: '' },
-      { pubid: '', autid: ''},
+      { svc: 'AS2', docCl: 'Note', pk: 'pubid/noteid' },
+      { autid/pubid@Publication: '', autid@Auteur: ''},
       { })
 
-### UDR (Universal Document Reference) et UCR (Universal Collection Reference)
-- Une UDR (Universal Document Reference) désigne exactement UN document (existant ou non).
-- Une UCR (Universal Collection Reference) désigne exactement une collection de documents (vide ou non).
+## UR: Universal Reference, abonnement / synchronisation
+### UDR: Universal Document Reference
+Une UDR référence exactement UN document (existant ou non) **synchronisable**.
 
-Le _modèle_ d'une UR décrit une famille de UDR ou UCR dont les éléments ne différant que par les _arguments_ appliqués au modèle. Exemple:
-- Modèle d'UDR: `AS2/Auteur/`
-  - désigne pour le service `AS2` le document d'une organisation _org_ de classe `Auteur` dont la clé primaire sera fixée pour chaque UDR suivant ce modèle.
-- UDR: `'AS2/Auteur/', { org: 'doda', autid: '234ERT3' }`
-  - désigne l'UDR obtenue en associant au modèle les arguments attendus _org_ et _autid_.
-  - _autid_ : propriété de la _pk_ de Auteur. 
-  - Si la pk avait été `section_autid` on aurait eu pour UDR `'AS2/Auteur/', { org: 'doda', section: '10', autid: '234ERT3' }` 
+Forme `svc/org/docCl@pk1/pk2/...`
+- Le document de classe `docCl` et de clé primaire `pk1/pk2/...` enregistré par le service `svc` pour l'organisation `org`.
+- `pk1/pk2/...`: valeurs des propriétés de la clé primaire séparées par des /. Si la pk a été déclaré avec un flag H chaque c'est le hash court (en base64 URL) des valeurs des propriétés séparées par /.
 
-La définition d'une UDR est le couple,
-- d'un string donnant son modèle,
-- d'un objet dont les propriétés donnent les arguments. L'argument _org_ est systématique, les autres dépendent de chaque modèle.
+**Une session peut s'abonner à une UDR en la citant:**
+- elle recevra une notification à chaque fois que le document change de valeur ou est supprimé.
 
-#### Modèles des UDR
-Ils sont de la forme `svc/docCl/`
-- `svc/docCl/` : nom de la classe de documents pour le service svc.
-- les arguments d'une UDR sera de la forme `{ org: '..., autid: '...' }` puisque autid est la propriété de la pk de Auteur.
+** Une session peut demander la synchronisation d'un document en citant son UDR et un numéro de version v**
+- si v = 0: retour du contenu du document ou _null_ s'il n'existe pas / plus.
+- si v != 0: mode INCRÉMENTAL
+  - si le document existe et que sa version est supérieure à v, retour du contenu du document.
+  - si le document existe et n'a pas changé depuis v, retour _null_.
+  - si le document a été supprimé depuis v, retour d'un document vide dont la version est la date-heure de sa suppression.
 
-#### Modèle des UCR
-Modèle 1 : ils sont de la forme `svc/docCl`
-- Collection de toutes les instances des documents de classe docCl.
-- `svc/docCl` : nom de la classe de documents pour le service svc.
-- l'argument d'une UCR est de la forme `{ org: '..., autid: '...' }`.
+### UCR: Universal Collection Reference
+Une UCR référence exactement une collection de documents synchronisable (vide ou non). Il y a deux _formes_ d'UCR.
 
-Modèle 2 : il est de la forme `svc/docCl/p1_p2`
-- Collection de toutes les instances des documents de classe docCl dont le tuple de propriété `p1_p2` a une valeur fixée (ce peut être une seule propriété `p1` plutôt q'un tuple `p1_p2`).
-- `svc/docCl` : nom de la classe de documents pour le service svc.
-- l'argument d'une UCR  est de la forme `{ org: '...', p1: '...', p2: '...'}`.
+Forme `svc/org/docCl`
+- La collection des documents de classe `docCl` enregistrés par le service `svc` pour l'organisation `org`.
 
+Forme `svc/org/docCl/p1/p2...@v1/v2/...`
+- La collection des documents de classe `docCl` enregistrés par le service `svc` pour l'organisation `org` dont le tuple de propriété `p1/p2/...` a pour valeur `v1/v2/...`.
+- `v1/v2...`: valeurs du tuple de propriétés séparées par des /.
+  - si `p1/p2/...` a été déclaré avec un flag H chaque c'est le hash court (en base64 URL) des valeurs des propriétés séparées par /.
+
+**Une session peut s'abonner à une UCR en la citant:**
+- elle recevra une notification à chaque fois qu'un document de la collection a été mis à jour ou qu'un document a été ajouté ou retiré de la collection.
+
+**Une session peut demander la synchronisation d'une collection en citant son UCR et un numéro de version v.**
+- si v = 0: le retour est la liste (éventuellement vide) des documents existants de la collection. 
+- si v != 0, mode INCRÉMENTAL. le retour contient trois termes:
+  - la liste des documents ajoutés à la collection depuis v et des documents qui étaient dans la collection avant v, y sont toujours mais ont changé.
+  - la liste des documents qui étaient dans la collection à v, n'y sont plus mais existent toujours.
+  - la liste des couples `[[pk, vx], ...]` des clé primaires des documents qui ont été supprimés à la date-heure vx (postérieure à v).
+
+## Périmètres de documents et collections de documents
+Un _périmètre_ est déclaré par son triplet `svc, org, nom` et un tuple d'arguments. 
+
+Il définit un ensemble d'UDR / UCR du même couple `svc`, `org` dont les _clés_ sont formées depuis le tuple _arguments_ du périmètre. Forme `svc/org/nom@args`
+
+Exemple: `PubAuteur@aut`
+- liste de ses UDR/UCR:
+  - `Auteur@aut` : document Auteur dont la clé primaire est la valeur de l'argument `aut`.
+  - `Publication/autid@aut` : collection des documents Publication dont la propriété _autid_ a la valeur de l'argument `aut`.
+- une **UPR (Universal Perimeter Reference)** de ce _modèle_ est par exemple `AS2/demo/PubAuteur@zola`
+
+Exemple: `PubNote@suj`
+- liste de ses UDR/UCR
+  - `Publication/sujets@suj` : collection des documents Publication dont la propriété _sujets_ contient l'argument `suj`.
+  - `Note/sujet@suj` : collection des documents Note dont la propriété _sujet_ a pour valeur `suj`.
+
+Exemple: `PubNote@aut/pub`
+- liste de ses UDR/UCR
+  - `Publication@aut/pub` : document Publication dont la pk est `aut/pub`. _Publication de référence_.
+  - `Note/autid/pubid@aut/pub` : collection des documents Note dont le couple de propriétés _autid/pubid_ a pour valeur `aut/pub`. 
+
+Exemple: `AutSection@sect`
+- liste de ses UDR/UCR:
+  - `Auteur/section@sect` : document Auteur dont la la propriété _section_ a la valeur de l'argument `sect`.
+
+
+### Credentials requis pour s'abonner / se synchroniser à une UR
 
 
 Col: Auteur
