@@ -1,0 +1,1 @@
+select pk, data from PUB where sujets LIKE '%soc;%';

@@ -1,0 +1,1 @@
+select pk, data from PUB where instr(sujets, 'soc;') > 0

@@ -476,30 +476,29 @@ Flags:
 - F : float. La propriété index (mono terme) supporte les comparaisons d'ordre.
 - E : credentials embarqués dans la propriété `embedCreds`.
 
+Les valeurs des propriétés dites _clés_ sont des _string_ du jeu de caractères base64-URL `a-z A-Z 0-9 - _`. Formes admises:
+- `p1` : valeur de la propriété _clé_ `p1` (c'est un base64-URL).
+- `p1_`  hash court de la valeur de la propriété _clé_ `p1`. La valeur est n'importe quoi, le hash court est un base64-URL.
+- `p1_p2` : hash court de l'encodage de l'array des valeurs des propriétés `p1 p2 ...`.
+
 `Descr.doc(hdr, cols, indexes)`
-- `hdr: {svc: string, docCl: string, pk: string, flags: string}`
+- `hdr: {svc: string, docCl: string, pk: string}`
   - `svc`: code du service
   - `docCl`: nom de la classe du document.
-  - `pk`: primary key. Noms des propriétés de la clé primaire séparés par / (`p1` `p2/p3` ...) 
-  - `hash`: si _true_ la clé primaire est hachée.
-- `cols: { 'p1/p2@pkOf': 'ML', 'p3: '' }`
-  - une entrée par _collection_ donnant la propriété `p1` ou le tuple `p2/p3` des propriétés identifiantes séparées par _.
-    - `@pkOf`: facultatif. Classe de document dont la propriété est clé primaire (clé étrangère).
-  - _valeur_: flags associés M L H U.
-    - M : mutable, peut changer de valeur au cours de la vie du document.
-    - L : liste (multivaluée) de valeurs _clés_ terminées par point-virgule.
-    - U : unicité de valeur pour la propriété dans l'ensemble des documents.
-    - H : hash. La valeur (chaque valeur avec le flag L) est hachée.
-- `indexes: { 'p1/p2': 'ML', 'p3: '' }`
-  - une entrée par _index_ donne, le nom de la propriété `p1` ou le tuple `p2/p3` des noms des propriétés séparées par /.
-    - Index sur _valeur_: propriété `p1` (pas tuple).
-      - S I F : string integer float (comparaisons d'égalité et d'ordre).
-      - L : liste de strings hachés. (opérateur IN)
-    - Index sur _clé_: propriété `p1` ou tuple `p2/p3` de propriétés: 
-      - H : valeur hachée (opérateur d'égalité).
-
-Les valeurs des propriétés _clés_ sont des _string_ où le caractère / est interdit:
-- la valeur _hachée_ pour un tuple p1/p2/... est `hash court(v1/v2/...)`
+  - `pk`: primary key. Une propriété (`p1` ou `p1_`) ou un tuple de propriétés (`p1_p2`)
+- `collections: { p1_p2@pkOf: 'flags', ... }`
+  - un _terme_ par _collection_ donnant la propriété `p1` ou le tuple `p2_p3` des propriétés définissant la collection.
+    - `@pkOf`: facultatif. Si citée, c'est la classe de documents dont la propriété ou tuple est clé primaire.
+    - _flags_:
+      - M : mutable. La propriété / tuple peut changer de valeur au cours de la vie du document.
+      - L : la propriété ou tuple est multivaluée (chaque terme est exprimé par un hash court de la valeur), les termes sont séparés par `;`.
+      - U : unicité de valeur pour la propriété ou tuple dans l'ensemble des documents.
+- `indexes: { 'p1_p2': 'L', 'p3: '' }`
+  - une entrée par _index_ donne, le nom de la propriété `p1` ou tuple `p2_p3`.
+    - Types de _valeur_ pour une propriété `p1` (pas tuple).
+      - S I F : types _string integer float_. Supporte les opérateurs d'égalité et d'ordre.
+      - L : liste de strings hachés. Supporte l'opérateur IN.
+    - Type par défaut H pour une propriété ou un tuple: valeur hachée supportant l'opérateur d'égalité.
 
 _Exemples:_
 
@@ -514,40 +513,42 @@ _Exemples:_
       { volume: 'I'})
 
     Descr.doc( 
-      { svc: 'AS2', docCl: 'Note', pk: 'pubid/noteid' },
-      { autid/pubid@Publication: '', autid@Auteur: ''},
+      { svc: 'AS2', docCl: 'Note', pk: 'pubid_noteid' },
+      { pubid@Publication: '', autid@Auteur: ''},
       { })
 
-## UR: Universal Reference, abonnement / synchronisation
-### UDR: Universal Document Reference
-Une UDR référence exactement UN document (existant ou non) **synchronisable**.
+## Référence de document et collection, abonnement / synchronisation
+**Une _référence_ est relative à un couple `svc/org`**, l'espace global des documents étant partitionné par service et pour chaque service par organisation.
 
-Forme `svc/org/docCl@pk1/pk2/...`
-- Le document de classe `docCl` et de clé primaire `pk1/pk2/...` enregistré par le service `svc` pour l'organisation `org`.
-- `pk1/pk2/...`: valeurs des propriétés de la clé primaire séparées par des /. Si la pk a été déclaré avec un flag H chaque c'est le hash court (en base64 URL) des valeurs des propriétés séparées par /.
+### DR: Document Reference
+Une DR référence exactement UN document (existant ou non) **synchronisable**.
 
-**Une session peut s'abonner à une UDR en la citant:**
-- elle recevra une notification à chaque fois que le document change de valeur ou est supprimé.
+Forme `docCl@pk`
+- Le document est de classe `docCl` et a pour clé primaire `pk1`.
+- `pk`: si la clé primaire a la forme dun tuple 'p1_p2' ou d'une propriété 'p1_', _pk_ le hash court des valeurs de p1 ... séparées par `x00` (sinon c'est la valeur de 'p1').
 
-** Une session peut demander la synchronisation d'un document en citant son UDR et un numéro de version v**
+**Une session peut s'abonner à une DR en la citant:**
+- elle recevra une notification à chaque fois que le document change de valeur ou est supprimé (où à sa création).
+
+** Une session peut demander la synchronisation d'un document en citant sa référence et un numéro de version v**
 - si v = 0: retour du contenu du document ou _null_ s'il n'existe pas / plus.
 - si v != 0: mode INCRÉMENTAL
   - si le document existe et que sa version est supérieure à v, retour du contenu du document.
   - si le document existe et n'a pas changé depuis v, retour _null_.
   - si le document a été supprimé depuis v, retour d'un document vide dont la version est la date-heure de sa suppression.
 
-### UCR: Universal Collection Reference
-Une UCR référence exactement une collection de documents synchronisable (vide ou non). Il y a deux _formes_ d'UCR.
+### CR: Collection Reference
+Une CR référence exactement une collection de documents synchronisable (vide ou non). Il y a deux _formes_ de CR.
 
-Forme `svc/org/docCl`
-- La collection des documents de classe `docCl` enregistrés par le service `svc` pour l'organisation `org`.
+Forme `docCl`
+- La collection des documents de classe `docCl`.
 
-Forme `svc/org/docCl/p1/p2...@v1/v2/...`
-- La collection des documents de classe `docCl` enregistrés par le service `svc` pour l'organisation `org` dont le tuple de propriété `p1/p2/...` a pour valeur `v1/v2/...`.
+Forme `docCl/p1/p2...@v1/v2/...`
+- La collection des documents de classe `docCl` dont le tuple de propriétés _clés_ `p1/p2/...` a pour valeur `v1/v2/...`.
 - `v1/v2...`: valeurs du tuple de propriétés séparées par des /.
   - si `p1/p2/...` a été déclaré avec un flag H chaque c'est le hash court (en base64 URL) des valeurs des propriétés séparées par /.
 
-**Une session peut s'abonner à une UCR en la citant:**
+**Une session peut s'abonner à une CR en la citant:**
 - elle recevra une notification à chaque fois qu'un document de la collection a été mis à jour ou qu'un document a été ajouté ou retiré de la collection.
 
 **Une session peut demander la synchronisation d'une collection en citant son UCR et un numéro de version v.**
