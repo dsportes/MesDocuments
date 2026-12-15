@@ -465,80 +465,122 @@ _Exemples:_
   Descr.enum('AS2', 'Sujet', 'CoDir')
 
 ## Déclaration des classes de documents
+Les valeurs des propriétés dites _key_ sont des _string_ du jeu de caractères base64-URL `a-z A-Z 0-9 - _`.
+- `p1` : valeur de la propriété _key_ `p1` (c'est un base64-URL).
+- `p1_`  hash court de la valeur de la propriété _key_ `p1`. La valeur est n'importe quoi, le hash court est un base64-URL.
 
-Flags:
-- M : mutable. Propriété de _collection_ pouvant changer de valeur au cours de la vie du document.
-- L : liste. Propriété de _collection ou index_ string multivaluée.
-- U : unicité de valeur pour la propriété dans l'ensemble des documents.
-- H : hash. La valeur string (_les_ avec le flag L) est hachée en index / collection.
-- S : string. La propriété index (mono terme) supporte les comparaisons d'ordre.
-- I : integer. La propriété index (mono terme) supporte les comparaisons d'ordre.
-- F : float. La propriété index (mono terme) supporte les comparaisons d'ordre.
-- E : credentials embarqués dans la propriété `embedCreds`.
+Tuple de propriétés `p1_p2` 
+- la valeur est le hash court de l'encodage de l'array des valeurs des propriétés `p1 p2 ...`.
 
-Les valeurs des propriétés dites _clés_ sont des _string_ du jeu de caractères base64-URL `a-z A-Z 0-9 - _`. Formes admises:
-- `p1` : valeur de la propriété _clé_ `p1` (c'est un base64-URL).
-- `p1_`  hash court de la valeur de la propriété _clé_ `p1`. La valeur est n'importe quoi, le hash court est un base64-URL.
-- `p1_p2` : hash court de l'encodage de l'array des valeurs des propriétés `p1 p2 ...`.
-
-`Descr.doc(hdr, cols, indexes)`
+`Descr.doc(hdr, indexes)`
 - `hdr: {svc: string, docCl: string, pk: string}`
   - `svc`: code du service
   - `docCl`: nom de la classe du document.
   - `pk`: primary key. Une propriété (`p1` ou `p1_`) ou un tuple de propriétés (`p1_p2`)
-- `collections: { p1_p2@pkOf: 'flags', ... }`
-  - un _terme_ par _collection_ donnant la propriété `p1` ou le tuple `p2_p3` des propriétés définissant la collection.
-    - `@pkOf`: facultatif. Si citée, c'est la classe de documents dont la propriété ou tuple est clé primaire.
-    - _flags_:
-      - M : mutable. La propriété / tuple peut changer de valeur au cours de la vie du document.
-      - L : la propriété ou tuple est multivaluée (chaque terme est exprimé par un hash court de la valeur), les termes sont séparés par `;`.
-      - U : unicité de valeur pour la propriété ou tuple dans l'ensemble des documents.
-- `indexes: { 'p1_p2': 'L', 'p3: '' }`
-  - une entrée par _index_ donne, le nom de la propriété `p1` ou tuple `p2_p3`.
-    - Types de _valeur_ pour une propriété `p1` (pas tuple).
-      - S I F : types _string integer float_. Supporte les opérateurs d'égalité et d'ordre.
-      - L : liste de strings hachés. Supporte l'opérateur IN.
-    - Type par défaut H pour une propriété ou un tuple: valeur hachée supportant l'opérateur d'égalité.
+- `indexes: { p1_p2: TYPE, p3: TYPE ... }`
+  - une entrée par _index_ donne, le nom de la propriété `p1` (ou `p1_`) ou le tuple `p2_p3`.
+
+Les types sont: `KEY SET HKEY HSET INT FLOAT STRING`
+- `KEY SET` : Index de propriété / tuple de _key_ élémentaire ou _set_
+  - `p1_: KEY` : valeur de l'index hash(v1)
+  - `p1: KEY` : valeur de l'index v1 (sans hash) v1 ayant une syntaxe base64-URL.
+  - `p1_p2: KEY` : valeur de l'index hash(v1 / v2)
+  - `KEY`: valeur élémentaire
+    - test par égalité stricte.
+  - `SET`: set de valeurs: h1;h2;h3 ....
+    - test _contains any_: `p1 contains_any(x1, x2, ...)` retourne _true_ si une des valeurs du set `p1` est égale à l'une des valeurs x1 ou x2 ou ... 
+
+- `HKEY HSET` : Index **historisé** de propriété / tuple de _key_ élémentaire ou _set_
+  - la valeur de l'index est le set de l'historique daté des valeurs : `m1@h1;m2@h2;....`
+    - `m1` : 2 caractères indiquant AAMM le mois le plus récent où cette valeur a été affectée. A chaque mise à jour cet historique est réduit aux seules valeurs rencontrées au cours des 2 dernières années ce qui évite des historiques à rallonge.
+    - l'index permet de savoir si une valeur x1 **a été un jour (récent)** une valeur de cette propriété / tuple: pour savoir si elle l'est encore ou non il faut lire la vraie valeur de la propriété / tuple dans le document.
+  - `HKEY`: valeur élémentaire: `p1 contains(x1)` : LA valeur de `p1` a, un jour, été égale à x1.
+  - `HSET`: set de valeurs: `h1;h2;h3`
+    - TOUTES les valeurs h1 h2 ... sont ajoutées à l'historique.
+    - test _contains any_: `p1 contains_any(x1, x2, ...)` retourne _true_ si une des valeurs trouvées dans l'historique de p1 est égale à l'une des valeurs x1, x2 ... 
+   
+- `INT FLOAT STRING` : Index de propriété ayant une valeur supportant les comparaisons d'égalité ou d'ordre.
 
 _Exemples:_
 
-    Descr.doc( 
-      { svc: 'AS2', docCl: 'Auteur', pk: 'autid' },
-      { section@Section: 'M'},
-      { nomAuteur: 'H'})
+    Descr.doc( { svc: 'AS2', docCl: 'Auteur', pk: 'autid_' },
+      { section@Section: KEY, nomAuteur: KEY })
 
-    Descr.doc( 
-      { svc: 'AS2', docCl: 'Publication', pk: 'pubid' },
-      { autid@Auteur: '', sujets: 'LM'},
-      { volume: 'I'})
+    Descr.doc( { svc: 'AS2', docCl: 'Publication', pk: 'pubid_' },
+      { autid@Auteur: KEY, sujets: HSET, volume: INT})
 
-    Descr.doc( 
-      { svc: 'AS2', docCl: 'Note', pk: 'pubid_noteid' },
-      { pubid@Publication: '', autid@Auteur: ''},
-      { })
+    Descr.doc( { svc: 'AS2', docCl: 'Note', pk: 'pubid_noteid' },
+      { pubid@Publication: KEY, autid@Auteur: KEY} )
 
-## Référence de document et collection, abonnement / synchronisation
-**Une _référence_ est relative à un couple `svc/org`**, l'espace global des documents étant partitionné par service et pour chaque service par organisation.
+## Définition d'un document ou d'une collection _synchronisable_
+**Une définition est toujours interprétée relativement à un couple `svc/org`**, l'espace global des documents étant partitionné par service et pour chaque service par organisation.
 
-### DR: Document Reference
-Une DR référence exactement UN document (existant ou non) **synchronisable**.
+### Définition d'un document
+Une telle définition référence exactement UN document (existant ou non) **synchronisable**.
 
 Forme `docCl@pk`
 - Le document est de classe `docCl` et a pour clé primaire `pk1`.
-- `pk`: si la clé primaire a la forme dun tuple 'p1_p2' ou d'une propriété 'p1_', _pk_ le hash court des valeurs de p1 ... séparées par `x00` (sinon c'est la valeur de 'p1').
+- `pk`: si la clé primaire a la forme d'un tuple 'p1_p2' ou d'une propriété 'p1_', _pk_ le hash court des valeurs de p1 ... séparées par `/` (sinon c'est la valeur de 'p1').
 
-**Une session peut s'abonner à une DR en la citant:**
+**Une session peut _s'abonner_ à une définition d'un document en la citant:**
 - elle recevra une notification à chaque fois que le document change de valeur ou est supprimé (où à sa création).
 
-** Une session peut demander la synchronisation d'un document en citant sa référence et un numéro de version v**
-- si v = 0: retour du contenu du document ou _null_ s'il n'existe pas / plus.
-- si v != 0: mode INCRÉMENTAL
-  - si le document existe et que sa version est supérieure à v, retour du contenu du document.
-  - si le document existe et n'a pas changé depuis v, retour _null_.
-  - si le document a été supprimé depuis v, retour d'un document vide dont la version est la date-heure de sa suppression.
+** Une session peut demander la synchronisation d'un document en citant**,
+- sa définition, par exemple `Auteur/@zola`
+- `v`, le numéro de version qu'elle détient déjà ou 0 si elle n'en détient pas.
+- Retour:
+  - si v = 0: contenu du document ou _null_ s'il n'existe pas / plus.
+  - si v != 0: mode INCRÉMENTAL
+    - si le document existe et que sa version est supérieure à v, retour du contenu du document.
+    - si le document existe et n'a pas changé depuis v, retour _null_.
+    - si le document a été supprimé depuis v, retour d'un document vide de statut DELETED dont la version est la date-heure de sa suppression.
 
-### CR: Collection Reference
-Une CR référence exactement une collection de documents synchronisable (vide ou non). Il y a deux _formes_ de CR.
+### Définition d'une _collection_ **synchronisable** de documents 
+Une telle définition référence exactement une collection de documents synchronisable (vide ou non).
+
+** Une session peut demander la synchronisation d'une collection en citant**,
+- sa définition, par exemple `Publication/autid@hash(zola)`
+- `v`, le numéro de version qu'elle détient déjà ou 0 si elle n'en détient pas.
+- Retour:
+  - si v = 0: la liste de tous les documents correspondant à la définition est retourné, la liste pouvant être vide.
+  - si v != 0: mode INCRÉMENTAL. Une liste de documents (possiblement vide) est retournée et contient:
+    - tous les documents répondant à cette définition dont le contenu a changé depuis v, ce qui inclut des documents dont les propriétés font qu'ils apparaissent comme _ajoutés_ à la collection depuis v.
+    - certains documents ont un statut DELETED et porte une version qui est la date-heure de sa suppression: ce sont des documents qui ont **peut-être** fait partie de la collection un jour, mais ont été supprimé depuis.
+    - certains documents de statut QUIT qui ont **peut-être** fait partie de la collection un jour, mais n'en font plus partie maintenant. La session peut mettre à jour l'état courant de sa collection en y enlevant leur référence mais peut garder le dernier état du document (qui peut parfaitement être référencé par ailleurs, dans d'autres collections ou isolément en tant que tels).
+
+La définition d'une collection peut prendre trois formes et correspond toujours à un ensemble de documents d'une classe docCl:
+- exhaustive: tous les documents de classe `docCl`.
+- filtrant les documents selon un filtre MAJEUR et facultativement un filtre MINEUR.
+
+Une autre façon est d'exprimer que le filtre a 0 à N niveaux,
+- 0 niveau: liste exhaustive,
+- niveau 1: avec une contrainte d'expression forte.
+- des niveaux 2 3 ... ayant des possibilités d'expression plus large. 
+
+> Le niveau 1 de filtrage est toujours assumé par la base de données. Les niveaux 2 3 .. (quand il y en a) ne le sont que pour certaines expressions du filtre et sinon assuré par le service.
+
+### Niveau 1
+Il cite une propriété / tuple ayant un index de type:
+- KEY: si la propriété / tuple est élémentaire et immuable:
+  - `Publication/autid@(zola)` - les publications de 'zola': l'index Publication/autid est de type KEY, sachant qu'une publication ne change pas d'auteur.
+- HKEY: si la propriété / tuple est élémentaire et mutable:
+  - `Auteur/section@(romanciers)` - les auteurs de la section 'romanciers': l'index Auteur/section est de type HKEY, 'H' parce qu'un auteur _peut_ changer de section.
+- HSET: si la propriété / tuple est un set de valeurs et mutable:
+  - `Publication/sujets@(social,politique)` - les publications ayant pour un de leurs sujets 'social' ou 'politique': l'index est de type HKEY, 'H' parce qu'une publication _peut_ avoir des sujets ajoutés ou retranchés au cours de sa vie.
+
+Le niveau se caractérise par le fait que l'index qu'il cite est de type KEY / HKEY / SET / HSET.
+
+> Remarque: pour que la définition soit bien une définition, les valeurs entre () quand il y en &a plusieurs, sont triées. Sémantiquement `Publication/sujets@(social,politique)` et `Publication/sujets@(politique,social)` sont identiques mais pour que leurs _strings_ soient identifiants il faut lister les éléments dans l'ordre alphabétique (de leur hash).
+
+### Niveau 2 et au delà - REPRENDRE - 
+La forme générale est `docCl/niveau 1/niveau 2/niveau 3`
+- un niveau 2 et au delà peut avoir la même forme qu'un niveau 1: index@(valeurs) où l'index est te type KEY SET HKEY HSET.
+il peut aussi avoir la forme index@(valeur) 
+
+### QUESTION ???
+Peut-on avoir Publication/autid@(zola,hugo) ?
+- pourquoi pas, c'est juste une union.
+- alors que Publication/sujets@(social,politique) est un _contains any_
 
 Forme `docCl`
 - La collection des documents de classe `docCl`.
