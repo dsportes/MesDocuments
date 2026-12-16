@@ -583,147 +583,61 @@ Quand une définition a plusieurs sélections, pour des raisons de performance, 
 ## Périmètres de documents et collections de documents
 Un _périmètre_ est déclaré par son triplet `svc, org, nom` et une liste _d'arguments_. 
 
-Il définit un ensemble de _définitions_ du même couple `svc`, `org` dont les _clés_ sont formées depuis les _arguments_ du périmètre.
+C'est un ensemble de _définitions_ du même couple `svc`, `org` dont les _clés_ sont formées depuis les _arguments_ du périmètre.
 
 La _classe_ d'un périmètre est un _template_ de cette liste. Par exemple:
-- La classe PubAuteur@$aut a pour nom PaubAut et un seul argument $autid
+- La classe `PubAuteur@$aut` a pour nom `PubAut` et un seul argument `$aut`.
 - elle comporte les définitions suivantes:
-  - Auteur@$aut : LE document dont la _pk_ est la valeur de l'argument $aut
-  - Publication/autid@$aut - la collection des publications dont la propriété autid a pour valeur $aut
+  - `Auteur@$aut` : LE document dont la _pk_ est la valeur de l'argument `$aut`
+  - `Publication/autid@$aut` - la collection des publications dont la propriété `autid` a pour valeur `$aut`
 
-Depuis le _modèle_ PubAuteur on peut définir par exemple deux périmètres:
-  - PubAuteur('zola')
-  - PubAuteur('hugo')
+Depuis ce _template_ `PubAuteur` on peut définir par exemple deux périmètres:
+  - `PubAuteur('zola')`
+  - `PubAuteur('hugo')`
 
-Les _arguments_ du modèle peuvent correspondre:
-- soit a des valeurs élémentaires: 'zola'
-- soit à des sets de valeurs: ['social','politique']. Les valeurs sont triées.
+Les _arguments_ du template peuvent correspondre:
+- soit a des valeurs élémentaires: `'zola'`
+- soit à des sets de valeurs: `['social','politique']`. Les valeurs étant triées.
 
-Par exemple PubAuteurSujets($aut,$suj):
-- PubAuteurSujets('zola',['social','politique']). Ce périmètre contient:
-  - LE document Auteur@$aut: de _pk_ 'zola',
-  - La liste des Pub@auitd@$aut/sujets@$suj: la liste des publications dont l'auteur est zola et les sujets contiennent soit 'social', soit 'politique'.
+Second exemple, le template `PubAuteurSujets($aut,$suj)`:
+- le périmètre `PubAuteurSujets('zola',['social','politique'])` contient:
+  - LE document `Auteur@$aut`: de _pk_ 'zola',
+  - La collection `Pub@auitd@$aut/sujets@$suj`: la liste des publications dont l'auteur est `'zola'` et les sujets contiennent soit `'social'`, soit `'politique'`.
 
-Exemple: `PubAuteur@aut`
-- liste de ses UDR/UCR:
-  - `Auteur@aut` : document Auteur dont la clé primaire est la valeur de l'argument `aut`.
-  - `Publication/autid@aut` : collection des documents Publication dont la propriété _autid_ a la valeur de l'argument `aut`.
-- une **UPR (Universal Perimeter Reference)** de ce _modèle_ est par exemple `AS2/demo/PubAuteur@zola`
+Troisième exemple, le template `PubNote($suj)` qui contient 2 collections:
+- `Publication/sujets@$suj` : collection des documents Publication dont la propriété _sujets_ contient une des valeurs de l'argument `$suj`.
+- `Note/sujet@$suj` : la collection des documents Note dont la propriété _sujet_ a pour valeur `$suj`.
 
-Exemple: `PubNote@suj`
-- liste de ses UDR/UCR
-  - `Publication/sujets@suj` : collection des documents Publication dont la propriété _sujets_ contient l'argument `suj`.
-  - `Note/sujet@suj` : collection des documents Note dont la propriété _sujet_ a pour valeur `suj`.
+### Credentials requis pour s'abonner / se synchroniser à une _définition_
 
-Exemple: `PubNote@aut/pub`
-- liste de ses UDR/UCR
-  - `Publication@aut/pub` : document Publication dont la pk est `aut/pub`. _Publication de référence_.
-  - `Note/autid/pubid@aut/pub` : collection des documents Note dont le couple de propriétés _autid/pubid_ a pour valeur `aut/pub`. 
+Un _credential_ détenu par un utilisateur pour un couple svc / org est identifié par `nom@id`
+- son **nom**,
+- son **id**, un string clé identifiant, le string vide étant autorisé.
 
-Exemple: `AutSection@sect`
-- liste de ses UDR/UCR:
-  - `Auteur/section@sect` : document Auteur dont la la propriété _section_ a la valeur de l'argument `sect`.
+Pour accéder à une _définition_ d'un document ou d'une collection, la session doit fournir un ou plusieurs _credentials_:
+- la liste des credential est constitué  de 1 à N _groupes_ de credentials.
+- la session doit fournir au moins un credential de chaque groupe.
 
+#### Exemples
+Pour accéder à la collection `Auteur`,
+- 1 groupe d'un credential est déclaré: `[[redac@]]`
 
-### Credentials requis pour s'abonner / se synchroniser à une UR
+Pour accéder au document `Auteur@autid`, 
+- 1 groupe de 3 credentials est déclaré: 
+  [[`credaut@autid`, `redac@1`, `redac@{Auteur@autid.section}`]]
+  - soit un credential `credaut` dont l'id est celle de l'auteur: `credaut@autid`
+  - soit le credential `redac@` (celui du _comité de rédaction_)
+  - soit le credential `redac@...` dont l'id est la propriété _section_ du document _Auteur_ dont la pk est `autid`.: 
+    - Auteur@autid ... désigne un _Auteur_ `a` (ou aucun),
+    - ... .section désigne la valeur de la propriété _section_ de cet auteur `a`.
 
+**Remarques:**
+- dans le dernier cas, le service devra accéder au document _Auteur@autid_ `a`, récupérer sa _section_ `romancier`, pour savoir ... s'il a le droit de le faire, en l'occurrence si la requête a un credential `redac@romancier`.
+- pour chaque _groupe_ de credential, le service tente de les trouver dans l'ordre cité, en supposant que le premier est plus souvent présent que les autres.
+- il y a plusieurs _groupes_ parce qu'une définition peut être à la croisée de plusieurs usages / droits d'accès: un pour un _auteur_, un pour les _sujets_ ...
 
-Col: Auteur
-- documents de la classe Auteur
-- Classe de credential admise: !Redac/1
-  - Si Redac/1
-    - propriétés SAUF _AR_
+### Déclaration des _templates_ de _définitions_
+Cette déclaration a plusieurs buts:
+- s'assurer à la déclaration d'un périmètre de ne référencer que des _définitions_ valides, connues / bien formées.
+- déclarer les groupes de _templates_ de credential s'appliquant à chacun.
 
-Col: Auteur/section {section}
-- documents de la classe Auteur dont la propriété _section_ vaut section.
-- Classes de credential admises: !Redac/section !Redac/1
-  - Si Redac {section}
-    - propriétés SAUF _AR_  
-  - Si Redac/1
-    - propriétés SAUF _AR_
-
-Doc: Auteur {autid}
-- document Auteur dont la pk est {autid}
-- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
-  - Si Auteur/pk {autid}
-    - toutes propriétés
-  - Si Auteur/section Auteur{autid}.section
-    - propriétés SAUF _AR_
-  - Si Redac/1
-    - propriétés SAUF _AR_
-
-Col: Publication/auteur {autid}
-- collection des documents Publication dont _auteur_ est la pk d'un Auteur
-- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
-  - Si Auteur/pk {autid}
-    - toutes propriétés des publications.
-  - Si Auteur/section Auteur({autid}).section
-    - propriétés SAUF _AR_
-  - Si Redac/1
-    - propriétés SAUF _AR_
-
-Col: Publication/sujets {sujet}
-- collection des documents Publication dont une des valeurs de _sujets_ vaut _sujet_
-- Classe de credentials admises: Publication:sujet !CoDir/1
-  - Si Publication:sujet {sujet}
-    - toutes propriétés
-  - Si CoDir/1
-    - propriétés SAUF _AR_
-
-Def: Note/pubaut {autid}
-- collection des documents Note dont _pubaut_ est la pk d'un Auteur
-- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
-  - Si Auteur/pk {autid}
-    - toutes propriétés
-  - Si Auteur/section Auteur({autid}).section
-    - propriétés SAUF _AR_
-  - Si Redac/1
-    - propriétés SAUF _AR_
-
-Def: Note/pub {pubid}
-- collection des documents Note dont _pub_ est la pk d'une Publication
-- Classes de credentials admises: Auteur/pk !Auteur/section !Redac/1
-  - Si Auteur/pk Publication({pubid}).auteur
-    - toutes propriétés
-  - Si Auteur/section Publication({pubid}).auteur.section
-      Publication({pubid}) est une publication p
-      p.auteur est un Auteur a
-      a.section est une Section
-    - propriétés SAUF _AR_
-  - Si Redac/1
-    - propriétés SAUF _AR_
-
-
-
-Def: Note/sujet {sujet}
-- collection des documents Note dont _sujet_ est un terme de l'énumération Sujet
-- Classe de credentials admises: Publication:sujet !CoDir/1
-  - Si Publication:sujet {sujet}
-    - toutes propriétés
-  - Si CoDir/1
-    - propriétés SAUF _AR_
-
-
-### Classe de périmètre
-Une classe de périmètres est un _template / prototype_ qui permet de définir des instances de périmètres par simple déclaration de quelques paramètres. Une classe peut être vue comme un fonction génératrice d'instances ayant un même prototype. 
-
-Les propriétés d'une classe sont:
-- `svc`: son service,
-- `id`: son code identifiant (relatif à `svc`),
-- `role`: un code de regroupement permettant de désigner une liste de périmètres.
-- `creds`: une liste des credentials requis pour accéder à une instance donnée de  périmètre. Cette liste a la forme `(a1 | a2 | a3) , (b1, b2)`:
-  - dans cet exemple **deux** credentials doivent être disponibles:
-    - un credential `a1` OU `a2` ou `a3`.
-    - ET un credential `b1` OU `b2`.
-    - chaque `ai / bi` est de la forme `docCl/$0`:
-      - `docCl`:  est le nom de la classe de documents contrôlée par le credential,
-      - `$0`: est la valeur de la `docPk` correspondante d'un document de cette classe: 
-        - une valeur explicite est possible pour cibler un document précis.
-        - la valeur `1` correspond au credential protégeant toutes les instances de documents.
-- `defs`: une **liste** de définitions dont chaque terme identifie un document ou une collection de documents, chaque définition étant de la forme:
-  - soit `docCl`: tous les documents de cette classe.
-  - soit `docCl/$0` : LE document de classe `docCl` et de pk `$0`.
-  - soit `docCl/colName/$1` : tous les documents de classe `docCl` dont la propriété `colName` vaut `$1`.
-
-`defs` est un _template_ de définitions où `$0 $1 ...` ont vocation à être substitués par des valeurs effectives lors de l'instantiation d'un périmètre de cette classe.
-- pour chaque définition seul le dernier terme _peut_ être de la forme `$i` (mais peut être une constante explicite aussi)
