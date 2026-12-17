@@ -10,7 +10,7 @@ Les **modes** selon lesquels peut se dérouler une session de travail d'un utili
 ### Mode normal _synchronisé_
 Internet est accessible et le terminal est de confiance.
 
-Une base locale _Cache_ de nom `app-userId` existe pour chaque utilisateur `userId` ayant ouvert l'application `app`:
+Une base locale _cache_ de nom `app-userId` existe pour chaque utilisateur `userId` ayant ouvert l'application `app`:
 - elle mémorise des documents, des collections, et quelques autres données.
 - elle maintient à jour certains documents / collections, afin qu'ils reflètent au plus tôt leurs évolutions _notifiées par les services cloud_.
 - les données sont cryptées par la clé K de l'utilisateur, indéchiffrables pour tout autre.
@@ -18,14 +18,14 @@ Une base locale _Cache_ de nom `app-userId` existe pour chaque utilisateur `user
 ### Mode _avion_
 Le terminal est de confiance mais Internet n'est pas accessible (du moins déclaré comme tel).
 
-La session après avoir authentifié l'utilisateur dispose de sa clé K et peut utiliser la base locale _Cache_ pour y **lire** les documents et collections qui y sont présents:
+La session après avoir authentifié l'utilisateur dispose de sa clé K et peut utiliser la base locale _cache_ pour y **lire** les documents et collections qui y sont présents:
 - leur mise à jour n'est pas possible.
 - des _notes textuelles_ et des _fichiers_ peuvent toutefois y être stockés et retrouvés plus tard au cours d'une session _synchronisée_ (mais ne sont pas accessibles depuis d'autres terminaux).
 
 Documents et collections n'y sont trouvés que pour autant qu'une session en mode _synchronisé_ ayant été ouverte antérieurement sur ce terminal les y ai stockés: ils sont disponible en mode _avion_ dans l'état laissé à la fin de celle-ci.
 
 ### Mode _incognito_
-Internet est accessible mais le terminal n'est pas de _confiance_: la base locale _Cache_ n'existe pas (ou du moins non recherchée et ignorée).
+Internet est accessible mais le terminal n'est pas de _confiance_: la base locale _cache_ n'existe pas (du moins non recherchée).
 
 Les documents et collections sont obtenus à la demande depuis les _services cloud_.
 
@@ -36,37 +36,47 @@ Sans Internet ni accès aux documents et collections, l'application est très li
 **Une _session_ débute après authentification de l'utilisateur.**
 
 Avant, hors session, un utilisateur anonyme peut accéder à quelques informations:
-- S'il a accès à Internet sur l'accessibilité de services cloud pour une organisation donnée.
+- s'il a accès à Internet aux statuts d'accessibilité de services cloud pour une organisation donnée.
 - sinon en mode _calculette_ il dispose des informations:
   - sur la page d'à propos: que fait l'application, comment y obtenir un compte...
   - sur les pages d'aides, des informations distribuées localement avec le logiciel de l'application ayant des liens sur une information / aide en ligne accessible seulement si l'accès Internet est disponible.
 
-# Base locale _Cache_
+# Base locale _cache_
 Elle héberge les données suivantes.
 
 ### Options
-Un enregistrement conservant les dernières options choisies en cours de session par l'utilisateur afin de les proposer par défaut ultérieurement.
+Une _option_ est identifiée par un couple `org, role` et peut être mise _on/off_: si `doda, compta` est _off_, l'utilisateur n'a pas accès aux fonctionnalités _comptabilité_ pour l'organisation _doda_.
+
+Un enregistrement conserve les _options_ et pour chacune le choix _on/off_ fait par l'utilisateur afin de les proposer par défaut ultérieurement. Les choix des options étant conservé sur le terminal en _cache_ sont proposés par défaut lors de l'ouverture de la prochaine session.
+
+La liste des _options_ est calculée en session _synchronisée_ par scan des _credentials_:
+- pour chaque _nom_ de credential, la configuration de l'application donne, s'il y en a, le ou les _rôles_ qui lui sont attachés.
+- pour chaque credential d'une organisation _org_, les couples _org, role_ de tous ces rôles sont ajoutés au _set_ global qui peut être lu indifféremment, 
+  - soit comme la liste des rôles (chacun _coché_ ou non) par organisation,
+  - soit comme la liste des organisations (chacune _cochée_ ou non) pour chaque role.
 
 ### Préférences
-Des enregistrements (identifiés par un nom donné par l'utilisateur) mémorisent les préférences d'affichage / comportement de l'application que l'utilisateur a saisi et décidé de conserver.
+Des enregistrements (identifiés par un nom / code donné par l'utilisateur) mémorisent les préférences d'affichage / comportement de l'application que l'utilisateur a saisies / cochées.
 
-### Documents et collections _accessibles en mode avion_
-Certaines classes de documents et de collections sont déclarées par l'application comme étant accessibles en mode _avion_:
-- en début de session ils sont _synchronisés_ leur état connu en _Cache_ est mis à jour depuis les _services cloud_: un _abonnement_ étant déclaré pour eux, toute notification de changement reçue depuis les services donne lieu à la synchronisation de leur état, en mémoire de la session et en _Cache_, et ce jusqu'à la fin de la session.
-- les autres _documents et collections_ non déclarés accessibles en mode avion, sont chargés depuis les _services cloud_ à première demande puis maintenus synchronisés à jour en mémoire de la session jusqu'à sa fin (mais ne sont pas stockés en _Cache_).
+### _Périmètres_ de documents et collections _accessibles en mode avion_
+Un _périmètre_ est une liste nommée de documents et de collections de documents synchronisés d'une organisation et un _rôle_ lui est attaché (voir ci-dessous).
+- **certains périmètres sont déclarés _auto_**: en mode _synchronisé_ leurs documents et collections sont systématiquement synchronisés en début de session et conservés en _cache_, sans avoir besoin d'être explicitement demandés par l'utilisateur. Un _abonnement_ étant déclaré pour eux, toute notification de changement reçue depuis les services donne lieu à la synchronisation de leur état, en mémoire de la session et en _cache_, et ce jusqu'à la fin de la session.
+- **les autres périmètres sont _à la demande_**, synchronisés depuis les services _cloud_ quand l'utilisateur le souhaite.
+  - si l'utilisateur coche un périmètre en que _bookmark_, le périmètre est sauvegardé en _cache_ et sera donc disponible en mode _avion_.
+  - sinon, le périmètre (et ses documents / collections) n'est plus disponible après la fin de la session.
 
 ### Fichiers
-Les documents peuvent avoir des fichiers attachés qui par défaut ne sont pas synchronisés en _Cache_.
+Les documents peuvent avoir des fichiers attachés qui par défaut ne sont pas synchronisés en _cache_.
 
-L'utilisateur peut marquer certains d'entre eux pour être synchronisés, si la classe de leur document est marquée accessible en mode _avion_. Pour chaque fichier:
-- en début de session il est obtenu du service cloud s'il n'est pas à jour et stocké en _Cache_: il sera maintenu à jour jusqu'à la fin de la session.
+L'utilisateur peut marquer certains d'entre eux pour être gardés en _cache_. Pour chaque fichier:
+- en début de session il est obtenu du service cloud s'il n'est pas à jour et stocké en _cache_: il sera maintenu à jour jusqu'à la fin de la session.
 - en cours de session d'autres fichiers peuvent être marqués par l'utilisateur pour être accessibles en mode _avion_ (la _marque_ pouvant être effacée).
-- ce choix ne vaut **QUE** pour ce terminal, pas pour les autres, chacun pouvant avoir des capacités de stockage très différentes (un _giga_ pour un mobile, un _tera_ pour un PC ...) .
+- ce choix ne vaut **QUE** pour ce terminal, pas pour les autres, chacun pouvant avoir des capacités de stockage très différentes (un _giga_ pour un mobile, un _tera_ pour un PC ...).
 
 ### Notes textuelles et fichiers autonomes
-L'utilisateur peut stocker en _Cache_ des notes textuelles et des fichiers à qui il a donné un nom.
-- ces notes et fichiers NE SONT PAS communiqués aux _services cloud_ et ne sont disponibles que sur CE terminal.
-- elles disparaissent si la _Cache_ est réinitialisée.
+L'utilisateur peut stocker en _cache_ des notes textuelles et des fichiers à qui il a donné un nomn. Ces notes et fichiers,
+- NE SONT PAS communiqués aux _services cloud_ et ne sont disponibles que sur CE terminal.
+- sont perdus si la _cache_ est réinitialisée.
 
 # Classes de périmètres et périmètres
 Un _périmètre_ définit un ensemble de documents, isolés ou collections de documents, reliés logiquement entre eux. L'objectif d'un périmètre est de conserver dans une session ces documents **synchronisés** avec leur état dans la base de données ses service afin que les documents d'un périmètre soient dans un état le moins retardé possible par rapport à celui détenu en base centrale.
@@ -581,63 +591,107 @@ Uné sélection cite une propriété / tuple ayant un index de type:
 Quand une définition a plusieurs sélections, pour des raisons de performance, il faut les déclarer dans l'ordre le plus discriminent: par KEY en tête, puis par HKEY, SET, HSET.
 
 ## Périmètres de documents et collections de documents
-Un _périmètre_ est déclaré par son triplet `svc, org, nom` et une liste _d'arguments_. 
+Un _périmètre_ est déclaré par son triplet `svc, org, nom` et une liste _d'arguments_ positionnels.
 
-C'est un ensemble de _définitions_ du même couple `svc`, `org` dont les _clés_ sont formées depuis les _arguments_ du périmètre.
+C'est un ensemble de _définitions_ du même couple `svc`, `org` dont les _clés_ sont formées depuis les _arguments_ du périmètre. Ceux-ci peuvent correspondre:
+- `v` : soit a des valeurs élémentaires: `'zola'`
+- `s` : soit à des sets de valeurs: `['social','politique']`, les valeurs étant triées.
 
-La _classe_ d'un périmètre est un _template_ de cette liste. Par exemple:
-- La classe `PubAuteur@$aut` a pour nom `PubAut` et un seul argument `$aut`.
+La _classe_ d'un périmètre est un _template_ de cette liste. 
+
+### Exemples
+#### PubAuteur
+- La classe a un seul argument `$0`: l'ID d'un auteur.
 - elle comporte les définitions suivantes:
-  - `Auteur@$aut` : LE document dont la _pk_ est la valeur de l'argument `$aut`
-  - `Publication/autid@$aut` - la collection des publications dont la propriété `autid` a pour valeur `$aut`
+  - `Auteur@$0` : LE document dont la _pk_ est la valeur du premier argument. 
+  - `Publication/autid@$0` - la collection des publications dont la propriété `autid` a pour valeur le premier argument.
 
-Depuis ce _template_ `PubAuteur` on peut définir par exemple deux périmètres:
+Depuis ce _template_ on peut définir par exemple deux périmètres:
   - `PubAuteur('zola')`
   - `PubAuteur('hugo')`
 
-Les _arguments_ du template peuvent correspondre:
-- soit a des valeurs élémentaires: `'zola'`
-- soit à des sets de valeurs: `['social','politique']`. Les valeurs étant triées.
+#### AuteursSection
+- la classe a un argument `$0` qui est le code d'une section.
+- elle a une collection: Auteur/section@$0 les auteurs ayant la section indiquée.
 
-Second exemple, le template `PubAuteurSujets($aut,$suj)`:
-- le périmètre `PubAuteurSujets('zola',['social','politique'])` contient:
-  - LE document `Auteur@$aut`: de _pk_ 'zola',
-  - La collection `Pub@auitd@$aut/sujets@$suj`: la liste des publications dont l'auteur est `'zola'` et les sujets contiennent soit `'social'`, soit `'politique'`.
+Le périmètre `AuteurSection('romancier')` est une seule collection, tous les documents Auteur ayant pour section _romancier_.
 
-Troisième exemple, le template `PubNote($suj)` qui contient 2 collections:
-- `Publication/sujets@$suj` : collection des documents Publication dont la propriété _sujets_ contient une des valeurs de l'argument `$suj`.
-- `Note/sujet@$suj` : la collection des documents Note dont la propriété _sujet_ a pour valeur `$suj`.
+#### PubAuteurSujets
+La classe a 2 arguments:
+  - `$0`: l'ID d'un auteur,
+  - `$1`: une liste de codes de sujet.
+et 2 _définitions_: `Auteur@$0` et `Pub@auitd@$0/sujets@$1`
+
+Le périmètre `PubAuteurSujets('zola',['social','politique'])` contient:
+  - LE document `Auteur/@zola`: de _pk_ 'zola',
+  - La collection `Pub/auitd@zola/sujets@social,politique`: la liste des publications dont l'auteur est `zola` et les sujets contiennent soit `social`, soit `politique`.
+
+#### PubNote
+La classe a un argument `$0` (une liste de codes de sujet) et contient 2 collections:
+- `Publication/sujets@$0` : collection des documents Publication dont la propriété _sujets_ contient une des valeurs de l'argument.
+- `Note/sujet@$0` : collection des documents Note dont la propriété _sujet_ a pour valeur l'un de ceux cités dans l'argument.
+
+### Déclaration d'une classe de périmètre: 
+
+`Decl.perim(svc: string, name: string, role: string, args: string, ...def: string)`
+- `svc`: par exemple AS2.
+- `name` : code identifiant du périmètre.
+- `role` : (cf. ci-après).
+- `args` : une lettre `v` ou `s` pour chaque argument indiquant si l'argument est une _valeur_ ou un _set de valeurs_. 
+  - par exemple `ass` signifie: 3 arguments, `$0` étant une valeur et `$1` et `$2` étant des sets de valeurs.
+- `...def`: liste des _définitions_ du périmètre.
+
+_Exemple:_ `Decl.perim('AS2', 'PubNote', 'relecteur', 's', 'Publication/sujets@$0', 'Note/sujet@$0')`
+
+#### Rôles
+A l'ouverture de sa session, l'utilisateur peut souhaiter n'utiliser sa session que pour certaines _fonctionnalités_ et certaines organisations. Il dispose de _switch_ permettant de mettre _on/off_ des couples org / role: si un _org / rôle_ est _off_, les périmètres pour cette organisation et ce rôle sont inactivés.
+- en créant un rôle _rh_ par exemple, tous les périmètres dédiés à cette fonctionnalité peuvent globalement être mis _off_ si l'utilisateur n'entend pas traiter les questions RH au cours de sa session.
 
 ### Credentials requis pour s'abonner / se synchroniser à une _définition_
 
-Un _credential_ détenu par un utilisateur pour un couple svc / org est identifié par `nom@id`
+Un _credential_ détenu par un utilisateur pour un couple _svc / org_ est identifié par `nom, id`
 - son **nom**,
 - son **id**, un string clé identifiant, le string vide étant autorisé.
 
 Pour accéder à une _définition_ d'un document ou d'une collection, la session doit fournir un ou plusieurs _credentials_:
-- la liste des credential est constitué  de 1 à N _groupes_ de credentials.
-- la session doit fournir au moins un credential de chaque groupe.
+- la liste des credentials est constitué de 1 à N _groupes_ de credentials.
+- la session doit fournir au moins un credential de chaque groupe pour accéder à la définition.
 
 #### Exemples
 Pour accéder à la collection `Auteur`,
 - 1 groupe d'un credential est déclaré: `[[redac@]]`
 
-Pour accéder au document `Auteur@autid`, 
+Pour accéder au document `Auteur@$0`, où $0 est un identifiant d'auteur.
 - 1 groupe de 3 credentials est déclaré: 
-  [[`credaut@autid`, `redac@1`, `redac@{Auteur@autid.section}`]]
-  - soit un credential `credaut` dont l'id est celle de l'auteur: `credaut@autid`
-  - soit le credential `redac@` (celui du _comité de rédaction_)
-  - soit le credential `redac@...` dont l'id est la propriété _section_ du document _Auteur_ dont la pk est `autid`.: 
-    - Auteur@autid ... désigne un _Auteur_ `a` (ou aucun),
-    - ... .section désigne la valeur de la propriété _section_ de cet auteur `a`.
+  [[`credaut@$0`, `redac@1`, `redac@{Auteur@$0.section}`]]
+  - soit un credential `credaut@$0` dont l'id est celle de l'auteur passé en argument 0.
+  - soit le credential `redac@1` (celui du _comité de rédaction_)
+  - soit le credential `redac@{Auteur@$0.section}` dont l'id est la propriété _section_ du document _Auteur_ dont la pk est donnée par l'argument $0: 
+    - `Auteur@$0` ... désigne un _Auteur_ `a` (ou aucun),
+    - ... `.section` désigne la valeur de la propriété _section_ de cet auteur `a`.
 
 **Remarques:**
-- dans le dernier cas, le service devra accéder au document _Auteur@autid_ `a`, récupérer sa _section_ `romancier`, pour savoir ... s'il a le droit de le faire, en l'occurrence si la requête a un credential `redac@romancier`.
+- dans le dernier cas, le service devra accéder au document _Auteur@zola_ `a`, récupérer sa _section_ `romancier`, pour savoir ... s'il a le droit de le faire, en l'occurrence si la requête a un credential `redac@romancier`.
 - pour chaque _groupe_ de credential, le service tente de les trouver dans l'ordre cité, en supposant que le premier est plus souvent présent que les autres.
 - il y a plusieurs _groupes_ parce qu'une définition peut être à la croisée de plusieurs usages / droits d'accès: un pour un _auteur_, un pour les _sujets_ ...
 
 ### Déclaration des _templates_ de _définitions_
-Cette déclaration a plusieurs buts:
-- s'assurer à la déclaration d'un périmètre de ne référencer que des _définitions_ valides, connues / bien formées.
-- déclarer les groupes de _templates_ de credential s'appliquant à chacun.
+Cette déclaration a deux buts:
+- s'assurer à la déclaration d'un périmètre de ne référencer que des _définitions_ valides, connues / bien formées (et vérifiées au chargement de l'application).
+- déclarer les groupes de credential s'appliquant à chacun.
 
+Exemple de déclaration d'une _définition_: 
+
+`Descr.def(svc: string, def: string, args: string, ...creds: string[])`
+- `svc` : par exemple AS2
+- `def` : par exemple 'Auteur@$0'
+- `args` : une lettre `v` ou `s` pour chaque argument indiquant si l'argument est une _valeur_ ou un _set de valeurs_. 
+  - par exemple `ass` signifie: 3 arguments, `$0` étant une valeur et `$1` et `$2` étant des sets de valeurs.
+- `creds` : pour chaque groupe une liste credentials: `['credaut@$0', 'redac@1'', 'redac@{Auteur@$0.section}']`
+  - Un terme de la liste référence le nom d'un credential et donne son ID selon trois formats possibles:
+    - `@1` : credential d'ID explicite 1.
+    - `@$i` : credential dont l'ID est le ième argument de la définition.
+    - `@{docCl@$i.prop}` : 
+      - `docCl` : classe du document.
+      - `$i` : argument donnant sa _pk_.
+      - `prop` : propriété du document donnant l'ID du credential.
