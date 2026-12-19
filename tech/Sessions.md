@@ -604,3 +604,79 @@ Le _générateur de périmètre de l'application_ est invoqué à nouveau avec l
 
 Pour chaque couple `svc org` la souscription régénérée (ou supprimée) est émise au service cloud en charge.
 
+# Abonnements aux _définitions_
+Quelques questions :
+- sous quelle forme les abonnements d'une session à une définition est-elle enregistrée ?
+- quand un document d de classe docCl est modifié (créé / supprimé) comment le service obtient-il la liste des sessions abonnées afin de les notifier ?
+- comment _purger_ les abonnements en déshérence posés il y a trop longtemps et que la session n'a pas supprimé (interrompue avant de pouvoir le faire) ?
+
+### Enregistrement d'un abonnement d'une session à une définition
+Le template d'une définition,
+- porte sur une classe de documents `docCl`,
+- comporte jusqu'à 3 _sélections_ portant sur 0 à 3 tuples: par exemple `p1_p2,p2`: soit `selId` ce string.
+
+Un abonnement à UNE définition peut être décrit par:
+- `docCl selId`,
+- de 0 à 3 _valeurs_ `V0 V1 V2`
+
+L'abonnement de la session `sa` à la définition `Publication/sujet@soc;pol;/autid@zola;hugo;` peut être enregistré dans une TABLE `SUBS` ayant les colonnes:
+- _sessionId_: `sa`
+- _docCl_: `Publication`
+- _selId_: `sujet,autid`
+- _V0_: `soc;pol;`
+- _V1_: `zola;hugo`;
+
+L'abonnement de la session `sa` à la définition `Publication/autid@zola;hugo;` peut être enregistré dans la TABLE `SUBS`:
+- _sessionId_: `sa`
+- _docCl_: `Publication`
+- _selId_: `autid`
+- _V0_: `zola;hugo;`
+
+### Quand un document `d` de classe `docCl` est modifié (créé / supprimé) 
+Il faut obtenir tous les abonnements de la table `SUBS s` _concernés_ par `d`:
+- filtre majeur: s.docCl = 'Publication'.
+
+La liste statique des _templates_ déclarés retourne que `Publication` supporte deux _définitions_ `sujet,autid` et `autid`
+- le `SELECT DISTINCT sessionId FROM Publication x` est une UNION avec 2 clauses:
+  - 1) `WHERE x.selId = 'sujet,autid' AND cval1`
+  - 2) `WHERE x.selId = 'autid' AND cval2 `
+
+Il y aura autant de clauses d'UNION qu'il y a de `selId` pour `Publication`.
+
+Les conditions `cval cval2 ...` ont des expressions différentes selon que:
+- la propriété filtrée `sujet autid` est a) mutable ou non, b) élémentaire ou liste.
+  
+    x.V0 = 'zola'
+    x.V0 IN ('zola', 'hugo')
+    INSTR(x.V0, `soc;pol;`) > 0
+
+- la valeur la propriété dans le document `d` est une liste ou non.
+
+... la valeur la propriété dans le document `d`:
+- si c'est une valeur élémentaire IMMUTABLE, c'est la valeur de la propriété / tuple (hachée sauf exception).
+- si c'est une valeur liste IMMUTABLE: c'est sa valeur sous forme liste.
+- sinon elle est extraite de la _valeur historisée_ qui doit être conservée dans le document à côté de la valeur actuelle:
+  - `264:soc;pol;263:truc;bidule;...`
+  - de cette liste on obtient soc;pol;truc;bidule la liste de toutes les valeurs que le tuple a pu prendre _récemment_.
+
+La sélection peut ramener _des faux positifs_ en raison du flou sur les valeurs historisées. Deux solutions sont possibles:
+- obtenir du SELECT l'abonnement complet et affiner le filtre sur l'abonnement exact.
+- historiser les valeurs avec précision: `t1:v1;v2; t2:v3 ...` où les `ti` sont des versions réelles du document. Il faut aussi considérer une date-heure limite de validité _universelle_ des abonnements, en supposant par exemple que les abonnements de plus de N jours sont obsolètes (et disposer de la date-heure dhs de souscription dans SUBS).
+
+> Quoi qu'il en soit IL Y A TOUJOURS UN _RISQUE_ (plus ou moins faible) de notifier des sessions à tort ne serait-ce que parce que le service ignore la version exacte des documents détenue par les sessions.
+
+La conséquence est seulement que:
+- des _messages de notification_ peuvent s'afficher à tort dans les browsers des utilisateurs (avis de changement d'un document qui en fait n'a pas changé).
+- des demandes de synchronisations inutiles seront effectuées (sans ramener de changement).
+
+### TTL des sessions
+TODO
+
+# Réflexions: _messages_ des notifications.
+En session disposer d'une liste: alertes sur évolutions des données
+- l'utilisateur coche / décoche les messages de notifications pouvant parvenir, a) au cours de la session, b) après la fin de session. 
+- groupés par org role,
+- la b) est présentée pour ajustement / validation sur clôture de session.
+
+Les messages _en cours de session_ sont gérés par l'application, pas par le _service worker_.
+
