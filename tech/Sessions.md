@@ -172,7 +172,7 @@ Les `TYPE` sont: `KEY PKEY HKEY SET HSET INT FLOAT STRING`
 
 - `HKEY HSET` : Index **historisé** de propriété / tuple MUTABLE de _key_ élémentaire ou _set_.
   - la valeur de l'index est le set de l'historique daté des valeurs : `271@h1;272@h2;....`
-    - `271` : 3 chiffres AAT l'année / trimestre le plus récent où cette valeur a été affectée. A chaque mise à jour cet historique est réduit aux seules valeurs rencontrées au cours des 2 dernières années ce qui évite des historiques à rallonge.
+    - `271` : l'instant le plus récent où cette valeur a été affectée. A chaque mise à jour cet historique est réduit aux seules valeurs rencontrées au cours des 2 dernières années ce qui évite des historiques à rallonge.
     - l'index permet de savoir si une valeur x1 **a été un jour (récent)** une valeur de cette propriété / tuple: pour savoir si elle l'est encore ou non il faut lire la vraie valeur de la propriété / tuple dans le document.
   - `HKEY`: p1 a une valeur élémentaire
     - la comparaison `p1 contains_any(x1, x2, ...)` retourne _true_ si LA valeur de `p1` a, un jour, été égale à x1 ou à x2 ou ...
@@ -224,9 +224,9 @@ Forme `docCl@pk1`
 ## Définition d'une _collection_ **synchronisable** de documents 
 Une telle définition référence exactement une collection de documents synchronisable (vide ou non).
 
-La forme générale d'une définition de collection est `DocCl/sélection 1/sélection 2/sélection 3`
-- l'existence de plus d'une sélection doit être rare et celle de 3 sélections très rare.
+La forme générale d'une définition de collection est `DocCl/sélection 1/sélection 2/`
 - la définition `DocCl` correspond à **la liste de tous les documents existants de cette classe** sans sélection sur les valeurs de leurs propriétés.
+- l'existence de plus d'une sélection primaire est le cas usuel, la présence d'une sélection secondaire est rare.
 
 **Une session peut demander la synchronisation d'une collection en citant**,
 - sa définition, par exemple `Publication/autid@zola`
@@ -237,17 +237,17 @@ La forme générale d'une définition de collection est `DocCl/sélection 1/sél
     - tous les documents répondant à cette définition dont le contenu a changé depuis v, ce qui inclut des documents dont les propriétés font qu'ils apparaissent comme _ajoutés_ à la collection depuis v.
     - certains documents ont un statut DELETED et porte une version qui est la date-heure de sa suppression: ce sont des documents qui ont fait partie de la collection _récemment_ mais ont été supprimés depuis.
     - certains documents ont un statut QUIT: ils ont fait partie de la collection _récemment_ mais n'en font plus partie maintenant. 
-      - La session peut mettre à jour l'état courant de sa collection en y enlevant leur référence,
+      - la session peut mettre à jour l'état courant de sa collection en y enlevant leur référence,
       - elle peut garder ce dernier état du document, qui peut être référencé par ailleurs, dans d'autres collections ou isolément en tant que tels.
 
 ### Sélections
 Uné sélection cite une propriété / tuple ayant un index de type:
-- `KEY`: si la propriété / tuple est élémentaire et immuable:
+- `KEY`: si la propriété / tuple est **élémentaire et immuable**:
   - `Publication/autid@zola,hugo` - les publications de 'zola' OU de 'hugo': l'index `Publication/autid` est de type _KEY_, puisqu'une publication ne change pas d'auteur.
-- `HKEY`: si la propriété / tuple est élémentaire et mutable:
+- `HKEY`: si la propriété / tuple est **élémentaire et mutable**:
   - `Auteur/section@romanciers` - les auteurs de la section 'romanciers': l'index `Auteur/section` est de type _HKEY_, 'H' parce qu'un auteur _peut_ changer de section.
-    - `Auteur/section@romanciers,vips` définit les auteurs qui sont classés 'romanciers' OU 'vips'.
-- `HSET`: si la propriété / tuple est un set de valeurs et mutable:
+  - `Auteur/section@romanciers,vips` définit les auteurs qui sont classés 'romanciers' OU 'vips'.
+- `HSET`: si la propriété / tuple est un **set de valeurs et mutable**:
   - `Publication/sujets@social,politique` - les publications ayant pour UN DE LEURS sujets 'social' ou 'politique': l'index est de type _HKEY_, 'H' parce qu'une publication _peut_ avoir des sujets ajoutés ou retranchés au cours de sa vie.
 
 **Remarque**: la sélection par _clé primaire_ est simple: `Auteur@zola` MAIS étant une sélection par _primary key_ elle retourne UN seul document (pas une liste) ou _null_.
@@ -285,22 +285,29 @@ Pour accéder au document `Auteur@$0`, où `$0` est un identifiant d'auteur.
 - il y a plusieurs _groupes_ parce qu'une définition peut être à la croisée de plusieurs usages / droits d'accès: un pour un _auteur_, un pour les _sujets_ ...
 
 ### Déclaration des _templates_ de _définitions_
-Cette déclaration a deux buts:
-- s'assurer à la déclaration d'un périmètre de ne référencer que des _définitions_ valides, connues / bien formées et vérifiées au chargement de l'application.
+Cette déclaration a plusieurs buts:
+- s'assurer à la déclaration d'un périmètre qu'il ne référence que des _définitions_ valides, connues / bien formées et vérifiées au chargement de l'application.
+- pour une classe de documents donnée, savoir quelles définitions peuvent avoir été souscrites.
 - déclarer les groupes de credential s'appliquant à chacun.
 
-Exemple de déclaration d'une _définition_: 
+Exemple de déclaration d'une _classe de définition_:
 
-`Descr.def(svc: string, def: string, args: string, ...creds: string[])`
+`Descr.def(svc: string, def: Def, args: string, ...creds: string[])`
 - `svc` : par exemple AS2
-- `def` : par exemple 'Auteur@$0'
+- `def` : par exemple 
+    new Def('Auteur', 'pk', 0) --> `Auteur:$0`
+    new Def('Auteur', 'autid', 0) --> `Auteur/autid:$0`
+    new Def('Publication', 'autid', 0, 'sujets', 1) --> `Publication/autid:$0/sujets:$1`
 - `args` : une lettre `v` ou `s` pour chaque argument indiquant si l'argument est une _valeur_ ou un _set de valeurs_. 
   - par exemple `ass` signifie: 3 arguments, `$0` étant une valeur et `$1` et `$2` étant des sets de valeurs.
-- `creds` : pour chaque groupe une liste credentials: `['credaut@$0', 'redac@1'', 'redac@{Auteur@$0.section}']`
+- `creds` : pour chaque groupe une liste credentials: `[cred1, cred2, cred3]`
+  - cred1 = new CredA('redac', '1') --> `redac@1`
+  - cred2 = new CredB('credaut', 0) --> `credaut@$0`
+  - cred3 = new CredC('redac', 'Auteur', 0, 'section') --> `redac@{Auteur@$0.section}`
   - Un terme de la liste référence le nom d'un credential et donne son ID selon trois formats possibles:
-    - `@1` : credential d'ID explicite 1.
-    - `@$i` : credential dont l'ID est le ième argument de la définition.
-    - `@{docCl@$i.prop}` : 
+    - (A) `@1` : credential d'ID explicite 1.
+    - (B) `@$i` : credential dont l'ID est le ième argument de la définition.
+    - (C) `@{docCl@$i.prop}` : 
       - `docCl` : classe du document.
       - `$i` : argument donnant sa _pk_.
       - `prop` : propriété du document donnant l'ID du credential.
