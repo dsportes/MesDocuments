@@ -326,16 +326,15 @@ Cette déclaration a plusieurs buts:
       .credB(0, 'credaut', 0)
       .credC(0, 'redac', 'Auteur', 0, 'section')
 
+- `svc` : par exemple `AS2`
+- `docCl` : classe du document, par exemple `Publication`.
+- `tupleP`: propriété / tuple de sélection primaire (si elle existe), par exemple `autid`.
+- `tupleS`: propriété / tuple de sélection secondaire (si elle existe), par exemple `sujets`.
 
-- `svc` : par exemple AS2
-- `docCl` : classe du document.
-- `tupleP`: propriété / tuple de sélection primaire (si elle existe)
-- `tupleS`: propriété / tuple de sélection secondaire (si elle existe)
-
-- Déclaration des credentials pour chaque liste (P ou S): 
-  - `credA('redac', '1')` --> `redac@1`
-  - `credB('credaut', 0)` --> `credaut@$0`
-  - `credC('redac', 'Auteur', 0, 'section')` --> `redac@{Auteur.$0.section}`
+- Déclaration des credentials pour chaque liste P (0) ou S (1): 
+  - `credA(0, 'redac', '1')` --> `redac@1`
+  - `credB(0, 'credaut', 0)` --> `credaut@$0`
+  - `credC(0, 'redac', 'Auteur', 0, 'section')` --> `redac@{Auteur.$0.section}`
 
   - Un terme de la liste référence le nom d'un credential et donne son ID selon trois formats possibles:
     - (A) `@1` : credential d'ID explicite 1.
@@ -355,47 +354,50 @@ C'est un ensemble de _définitions_ du même couple `svc`, `org` dont les _clés
 La _classe_ d'un périmètre est un _template_ de cette liste. 
 
 ### Exemples
-#### PubAuteur
-- La classe a un seul argument `$0`: l'ID d'un auteur.
+#### PerimClass `PubAuteur`
+- La classe a un seul argument `0`: l'ID d'un auteur.
 - elle comporte les définitions suivantes:
-  - `Auteur@$0` : LE document dont la _pk_ est la valeur du premier argument. 
-  - `Publication/autid@$0` - la collection des publications dont la propriété `autid` a pour valeur le premier argument.
+  - `Auteur/autid [0]` : LE document _Auteur_ dont _autid_ (sa primary key) est la valeur du premier argument du périmètre. 
+  - `Publication/autid [0]` - la collection des publications dont la propriété `autid` a pour valeur le premier argument.
 
-Depuis ce _template_ on peut définir par exemple deux périmètres:
-  - `PubAuteur('zola')`
-  - `PubAuteur('hugo')`
+Depuis ce _template_ on peut définir par exemple deux instances de périmètres:
+  - `pz = PerimClass.of('PubAuteur').inst(['zola'])`
+  - `ph = PerimClass.of('PubAuteur').inst(['hugo'])`
 
-#### AuteursSection
-- la classe a un argument `$0` qui est le code d'une section.
-- elle a une collection: `Auteur/section@$0` les auteurs ayant la section indiquée.
+#### PerimClass `AuteursSection`
+- la classe a un argument `0` qui est le code d'une section.
+- elle a une collection: `Auteur/section [0]` les auteurs ayant la section indiquée.
 
-Le périmètre `AuteurSection('romancier')` est une seule collection, tous les documents _Auteur_ ayant pour section _romancier_.
+Le périmètre `pas = PerimClass.of('AuteurSection').inst(['romanciers'])` est une seule collection, tous les documents _Auteur_ ayant pour section _romanciers_.
 
-#### PubAuteurSujets
+#### PerimClass `PubAuteurSujets`
 La classe a 2 arguments:
-  - `$0`: l'ID d'un auteur,
-  - `$1`: une liste de codes de sujet.
-et 2 _définitions_: `Auteur@$0` et `Pub@auitd@$0/sujets@$1`
+  - `0`: l'ID d'un auteur,
+  - `1`: une liste de codes de sujet.
+et 2 _définitions_: `Auteur/autid [0]` et `Publication/auitd/sujets [0,1]`
 
-Le périmètre `PubAuteurSujets('zola',['social','politique'])` contient:
-  - LE document `Auteur@zola`: de _pk_ 'zola',
-  - La collection `Pub/auitd@zola/sujets@social,politique`: la liste des publications dont l'auteur est `zola` ET dont les sujets contiennent soit `social`, soit `politique`.
+Le périmètre `p = PerimClass.of('PubAuteurSujets'.inst(['zola', 'social,politique'])` contient:
+  - LE document `Auteur/autid ['zola']`: LE document _Auteur_ dont _autid_ (primary key) est 'zola',
+  - La collection `Publication/auitd/sujets ['zola', 'social,politique']`: la liste des publications dont l'auteur est `zola` ET dont les sujets contiennent soit `social`, soit `politique`.
 
-#### PubNote
-La classe a un argument `$0` (une liste de codes de sujet) et contient 2 collections:
-- `Publication/sujets@$0` : collection des documents Publication dont la propriété _sujets_ contient une des valeurs de l'argument.
-- `Note/sujet@$0` : collection des documents Note dont la propriété _sujet_ a pour valeur l'un de ceux cités dans l'argument.
+#### PerimClass `PubNote`
+La classe a un argument `0` (une liste de codes de sujet) et contient 2 collections:
+- `Publication/sujets [0]` : collection des documents _Publication_ dont la propriété _sujets_ contient un des codes de l'argument.
+- `Note/sujet [0]` : collection des documents _Note_ dont la propriété _sujet_ a pour valeur l'un de ceux cités dans l'argument.
 
 ### Déclaration d'une classe de périmètre: 
 
-`Decl.perim(svc: string, name: string, role: string, auto: boolean, args: string, ...def: string)`
+`PerimClass(svc: string, name: string, role: string, auto: boolean, args: string, 
+  ...def: [DefClass, number[]])`
 - `svc`: par exemple AS2.
 - `name` : code identifiant du périmètre.
 - `role` : (cf. ci-après).
 - `auto` : si _true_ le périmètre est _automatique_ sinon _à la demande_.
 - `args` : une lettre `v` ou `s` pour chaque argument indiquant si l'argument est une _valeur_ ou un _set de valeurs_. 
-  - par exemple `ass` signifie: 3 arguments, `$0` étant une valeur et `$1` et `$2` étant des sets de valeurs.
-- `...def`: liste des _définitions_ du périmètre.
+  - par exemple `ass` signifie: 3 arguments, `0` étant une valeur et `1` et `2` étant des sets de valeurs.
+- `...def`: liste de couple citant, 
+  - une _classe de définitions_ du périmètre,
+  - 
 
 _Exemple:_ `Decl.perim('AS2', 'PubNote', 'relecteur', true, 's', 'Publication/sujets@$0', 'Note/sujet@$0')`
 
