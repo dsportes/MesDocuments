@@ -79,32 +79,32 @@ L'utilisateur peut stocker en _cache_ des notes textuelles et des fichiers à qu
 
 # Credentials
 Un credential définit un _droit d'accès_, un _pouvoir_, de l'utilisateur.
-- il est enregistré dans la _Safe Box_ de l'utilisateur qui le détient.
+- il est enregistré dans la _Safe Box_ de l'utilisateur qui le détient avec un identifiant universel `credId` aléatoire généré à sa création.
 - il est également enregistré dans la base de données d'un service.
 
 Pour un service `svc`, un credential est caractérisé par,
-- `nom` : un code définissant sa _finalité_, quel _pouvoir_ il confère à l'utilisateur,
+- `code` : un code immuable définissant sa _finalité_, quel _pouvoir_ il confère à l'utilisateur,
 - `org` : à quelle organisation ce pouvoir est restreint,
 - `id` : un code précisant la _portée_ de ce pouvoir.
   - `id` peut être vide. Le credential `svc/org/Codir` déclare que son détenteur _fait partie_ des utilisateurs du Comité de Direction de l'organisation `org`, c'est à dire en a les prérogatives.
-  - `id` peut par exemple qualifier un document. svc/org/Auteur/zola déclare que son détenteur _fait partie_ dans l'organisation `org` des auteur / co-auteurs de l'auteur `zola`.
+  - `id` peut par exemple qualifier un document. Si `id = 'zola'`, `svc/org/Auteur/id` déclare que son détenteur _fait partie_ dans l'organisation `org` des auteur / co-auteurs de l'auteur `zola`.
 
-A sa création un credential reçoit un identifiant unique aléatoire et immuable `credId` qui aurait aussi pu être un hash de `svc/org/nom/id`.
+> _Pour un utilisateur donné_ il n'existe au plus qu'un credential ayant un `svc/org/code/id` (immuable) donné.
 
 ### Propriétés d'un credential:
-Les propriétés d'un credential `credId : svc/org/nom/id` sont différentes dans la _Safe Box_ d'un utilisateur et dans la base de données de svc/org.
-- côté _Safe Box de l'utilisateur_. Données cryptées par la clé K de l'utilisateur.
+Les propriétés d'un credential `credId` sont différentes dans la _Safe Box_ d'un utilisateur et dans la base de données de svc/org.
+- côté _Safe Box de l'utilisateur_. Les données sont cryptées par la clé K de l'utilisateur.
   - clés privées de signature et décryptage.
-  - `name`: nom / code lisible par le détenteur correspondant à `id` du credential: id étant souvent un code abscons, l'utilisateur peut lui donner un _label_ parlant pour lui (et secret).
+  - `name`: _nom_ lisible par le détenteur correspondant à `id` du credential: `id` étant souvent un code abscons, l'utilisateur peut lui donner un _label / name_ parlant pour lui (et secret).
 - côté _service_:
   - clés publiques de vérification et cryptage.
   - `props`: propriétés définies par l'application:
-    - `limit`: dh limite d'existence du credential.
-    - `susp`: { start, end } suspension de la validité du credential.
+    - `limit`: _dh_ limite d'existence du credential.
+    - `susp`: `{ start, end }` date-heures de suspension de la validité du credential.
     - `pseudo`: pseudo / trigramme de l'utilisateur vis à vis des autres utilisateurs ayant un credential sur le même document. 
     - etc.
 
-> Les données détenues en _Safe Box_ ne sont pas accessibles aux service. La propriété `props` est gérée par le service, son contenu est _lisible_ en session.
+> Les données détenues en _Safe Box_ ne sont pas accessibles aux services. La propriété `props` est gérée par le service mais son contenu est _lisible_ en session.
 
 # Énumérations
 Une énumération est une liste de couples `[code, libellé]`:
@@ -121,24 +121,28 @@ Une énumération peut être déclarée:
     - Le _credential_ de _manager de l'organisation_ requis pour mise à jour de la liste est cité. 
     - Plusieurs énumérations peuvent utiliser un même credential.
 
-### Déclaration d'une énumération
+### Déclaration d'une énumération - `EnumClass`
 
-`Descr.enum(svc: string, enumName: string, enumCred: string, enum?:[[string, string]])`
-- le nom d'une énumération est constitué de lettres minuscules et de chiffres.([a-z][a-z0-9]*).
+    Classe: `EnumClass` - type CodeLabel = [string, string]
+    constructor (svc: string, name: string, enumCred?: string,  enumValues?: CodeLabel[] )
+
+- le nom d'une énumération `name` est constitué de lettres minuscules et de chiffres.([a-z][a-z0-9]*).
 
 _Exemples:_
 
-  Descr.enum('AS2', 'section', '',
-    enum: [['01','Académiques'],
+    new EnumClass('AS2', 'section', '',
+      [['01','Académiques'],
       ['02','F/H politiques'],
       ['10','Romanciers'],
       ['20','VIPs'],
       ['30','Presse']])
 
-  Descr.enum('AS2', 'Sujet', 'CoDir')
-  // La liste des sujets est déclarée par un utilisateur ayant un credential 'CoDir'
+    new EnumClass('AS2', 'Section', 'Redaction')
+    // La liste des sections est déclarée par un utilisateur ayant un credential 'Redaction'
+    new EnumClass('AS2', 'Sujet', 'CoDir')
+    // La liste des sujets est déclarée par un utilisateur ayant un credential 'CoDir'
 
-# Classes de documents
+# Classes de documents - `DocClass`
 Le nom d'une classe de documents est constitué d'une majuscule, suivie de lettres majuscules ou minuscules et de chiffres.([A-Z][A-Za-z0-9]*).
 
 Le nom d'une propriété d'une classe de documents est constitué d'une minuscule, suivie de lettres majuscules ou minuscules et de chiffres.([a-z][A-Za-z0-9]*).
@@ -153,9 +157,13 @@ Tuple de propriétés `p1_p2`
 ### Déclaration d'une classe de documents
 Elle nomme la classe et cite ses _index_, des propriétés ou tuple de propriétés indexées et en conséquence lisibles non cryptées dans la base de données d'un service.
 
-`Descr.doc(svc: string, docCl: string, indexes: any)`
+    Classe: DocClass
+    constructor (svc: string, docCl: string, subClBy: string, sync: boolean, indexes: any)
+
 - `svc`: code du service
 - `docCl`: nom de la classe du document.
+- `subClassBy`: quand la classe d'implémentation est une sous-classe de la classe principale, nom de la propriété qui donne cette sous-classe.
+- `sync`: _true_ quand la classe de documents est _synchronisable_.
 - `indexes: { p1_p2: TYPE, p3: TYPE ... }`
   - une entrée par _index_ donne, le nom de la propriété `p1` (ou `p1_`) ou le tuple `p2_p3`.
   - le premier index cité est la _clé primaire_, type `PKEY` (c'est la seule de ce type).
@@ -182,37 +190,35 @@ Les `TYPE` sont: `KEY PKEY HKEY SET HSET INT FLOAT STRING`
    
 - `INT FLOAT STRING` : Index de propriété ayant une valeur supportant les comparaisons d'égalité ou d'ordre (LT LE EQ GE GT). Utilisation dans les _report_.
 
-Quand le nom de la propriété / tuple est suivi de `@DocCl` ou `@enum`,
-  - elle est _clé primaire_ de la classe de documents _DocCl_,
-  - elle a pour valeur un terme de l'énumération _enum_.
-
 _Exemples:_
 
-    Descr.doc( svc: 'AS2', docCl: 'Auteur',
-      { autid_: PKEY, section@Section: KEY, nomAuteur: KEY })
+    new DocClass(svc, 'Auteur', '', true,
+      { autid_: PropType.PKEY, section: PropType.KEY, nomAuteur: PropType.KEY })
 
-    Descr.doc( svc: 'AS2', docCl: 'Publication',
-      { pubid_:PKEY, autid@Auteur: KEY, sujets@sujet: HSET, volume: INT})
+    new DocClass(svc, 'Publication', '', true,
+      { pubid_: PropType.PKEY, autid: PropType.KEY, sujets: PropType.HSET, volume: PropType.INT})
 
-    Descr.doc( svc: 'AS2', docCl: 'Note',
-      { pubid_noteid: PKEY, pubid@Publication: KEY, autid@Auteur: KEY} )
+    new DocClass(svc, 'Note', '', true,
+      { pubid_noteid: PropType.PKEY, pubid: PropType.KEY, autid: PropType.KEY} )
+
 
 ## Définition d'un document ou d'une collection _synchronisable_
 **Une définition est toujours interprétée relativement à un couple `svc/org`**, l'espace global des documents étant partitionné par service et pour chaque service par organisation.
 
-## Définition d'un document
+## Définition d'UN document
 Une telle définition référence exactement UN document (existant ou non) **synchronisable**.
 
-Forme `docCl@pk1`
-- Le document est de classe `docCl` et a pour clé primaire `pk1`.
-- `pk1`: si la clé primaire a la forme d'un tuple 'p1_p2' ou d'une propriété 'p1_', _pk_ le hash court des valeurs de p1 et p2 ... séparées par `/` (sinon c'est la valeur de 'p1').
-- exemple: `Auteur@zola`
+Forme `docCl/pk ['zola']`
+- Le document est de classe `docCl`.
+- `pk` est la propriété ou le tuple de clé primaire.
+- `[$0]`: où $0 est la valeur de la clé primaire. Si celle-ci a la forme d'un tuple 'p1_p2' ou d'une propriété 'p1_', _$0_ est le hash court des valeurs de p1 et p2 ... séparées par `,` (sinon c'est la valeur de 'p1').
 
 **Une session peut _s'abonner_ à une définition d'un document en la citant:**
 - elle recevra une **notification** à chaque fois que le document change de valeur ou est supprimé, où à sa création si l'abonnement a été posé _avant_ création du document.
 
 **Une session peut demander la synchronisation d'un document en citant**,
-- sa définition, par exemple `Auteur@zola`
+- `defCl`: la classe de sa définition, par exemple `Auteur/autid`
+- `args`: la liste des valeurs (ici une) `[$0]` applicable à la définition, par exemple `['zola']`.
 - `v`, le numéro de version qu'elle détient déjà ou 0 si elle n'en détient pas.
 - Retour:
   - si v = 0: contenu du document ou _null_ s'il n'existe pas / plus.
@@ -224,12 +230,26 @@ Forme `docCl@pk1`
 ## Définition d'une _collection_ **synchronisable** de documents 
 Une telle définition référence exactement une collection de documents synchronisable (vide ou non).
 
-La forme générale d'une définition de collection est `DocCl/sélection 1/sélection 2/`
+La forme générale d'une définition de collection est `DocCl` ou `DocCl/t1` ou `DocCl/t1/t2`:
 - la définition `DocCl` correspond à **la liste de tous les documents existants de cette classe** sans sélection sur les valeurs de leurs propriétés.
-- l'existence de plus d'une sélection primaire est le cas usuel, la présence d'une sélection secondaire est rare.
+- `t1` propriété `p1` ou tuple `p1_p2` sur lequel s'effectue la sélection (idem pour `t2`).
 
 **Une session peut demander la synchronisation d'une collection en citant**,
-- sa définition, par exemple `Publication/autid@zola`
+- `defCl`: la classe de sa définition, par exemple:
+
+    Publication/autid
+    Publication/autid/sujets
+
+- `args`: les valeurs `[$0, $1]` des tuple filtre `t1 t2`:
+  - Exemple `Publication/autid`
+    - `autid` est de type KEY: la valeur de filtre `$0` peut être:
+      - soit une valeur unique: `'zola'`. _Les publications de 'zola'_ 
+      - soit une liste de valeurs: `'zola,hugo'`. _Les publications de 'zola' OU de 'hugo'_ 
+  - Exemple `Publication/autid/sujets`
+    - `autid` est de type KEY: la valeur de filtre `$0` peut être:
+      - soit une valeur unique: `'zola'`. _Les publications de 'zola'_ 
+      - soit une liste de valeurs: `'zola,hugo'`. _Les publications de 'zola' OU de 'hugo'_ 
+    - `sujets` est de type HSET (multiple et historisée). La valeur de filtre `$1` une liste de valeurs: `'social,politique'`. _Les publications de 'zola' OU de 'hugo', dont les sujets contiennent soit 'social', soit 'politique'_ .
 - `v`, le numéro de version qu'elle détient déjà ou 0 si elle n'en détient pas.
 - Retour:
   - si v = 0: la liste de tous les documents correspondant à la définition est retourné, la liste pouvant être vide.
@@ -243,18 +263,20 @@ La forme générale d'une définition de collection est `DocCl/sélection 1/sél
 ### Sélections
 Uné sélection cite une propriété / tuple ayant un index de type:
 - `KEY`: si la propriété / tuple est **élémentaire et immuable**:
-  - `Publication/autid@zola,hugo` - les publications de 'zola' OU de 'hugo': l'index `Publication/autid` est de type _KEY_, puisqu'une publication ne change pas d'auteur.
+  - `Publication/autid ['zola,hugo']` - les publications de 'zola' OU de 'hugo': l'index `Publication/autid` est de type _KEY_, puisqu'une publication ne change pas d'auteur.
 - `HKEY`: si la propriété / tuple est **élémentaire et mutable**:
-  - `Auteur/section@romanciers` - les auteurs de la section 'romanciers': l'index `Auteur/section` est de type _HKEY_, 'H' parce qu'un auteur _peut_ changer de section.
-  - `Auteur/section@romanciers,vips` définit les auteurs qui sont classés 'romanciers' OU 'vips'.
+  - `Auteur/section ['romanciers']` - les auteurs de la section 'romanciers': l'index `Auteur/section` est de type _HKEY_, 'H' parce qu'un auteur _peut_ changer de section.
+  - `Auteur/section ['romanciers,vips']` définit les auteurs qui sont classés 'romanciers' OU 'vips'.
 - `HSET`: si la propriété / tuple est un **set de valeurs et mutable**:
-  - `Publication/sujets@social,politique` - les publications ayant pour UN DE LEURS sujets 'social' ou 'politique': l'index est de type _HKEY_, 'H' parce qu'une publication _peut_ avoir des sujets ajoutés ou retranchés au cours de sa vie.
+  - `Publication/sujets ['social,politique']` - les publications ayant pour UN DE LEURS sujets 'social' ou 'politique': l'index est de type _HKEY_, 'H' parce qu'une publication _peut_ avoir des sujets ajoutés ou retranchés au cours de sa vie.
 
-**Remarque**: la sélection par _clé primaire_ est simple: `Auteur@zola` MAIS étant une sélection par _primary key_ elle retourne UN seul document (pas une liste) ou _null_.
+**Remarque**: la sélection par _clé primaire_ `Auteur/autid ['zola']` est une sélection par _primary key_, elle retourne UN seul document (pas une liste) ou _null_.
 
-> Pour que le texte d'une définition soit bien _identifiant_, les valeurs après @ et séparées par des virgules (quand il y en a plusieurs), sont triées. Sémantiquement `Publication/sujets@social,politique` et `Publication/sujets@politique,social` sont identiques mais pour que leurs _strings_ soient identifiants les éléments listés dans l'ordre alphabétique (de leur hash en général).
+> Pour que le texte d'une définition soit bien _identifiant_, quand une valeur est une liste de termes séparées par des virgules (quand il y en a plusieurs), la liste est triée. Sémantiquement `Publication/sujets ['social,politique']` et `Publication/sujets ['politique,social']` sont identiques mais pour que leurs _strings_ soient identifiants les éléments listés dans l'ordre alphabétique (de leur hash en général).
 
-Quand une définition a plusieurs sélections, pour des raisons de performance, il faut les déclarer dans l'ordre le plus discriminent: par KEY en tête, puis par HKEY, SET, HSET.
+Quand une définition a deux sélections, pour des raisons de performance, il faut les déclarer dans l'ordre le plus discriminent: par KEY en tête, puis par HKEY, SET, HSET.
+
+    Publication/autid/sujets ['zola', 'social,politique']
 
 ### Credentials requis pour s'abonner / se synchroniser à une _définition_
 
@@ -263,24 +285,24 @@ Un _credential_ détenu par un utilisateur pour un couple _svc / org_ est identi
 - son **id**, un string clé identifiant, le string vide étant autorisé.
 
 Pour accéder à une _définition_ d'un document ou d'une collection, la session doit fournir un ou plusieurs _credentials_:
-- la liste des credentials est constitué de 1 à N _groupes_ de credentials.
-- la session doit fournir un credential de chaque groupe pour accéder à la définition.
+- une première liste de credentials correspondant à la sélection principale.
+- une seconde liste de credentials correspondant à la sélection secondaire s'il y en a une.
 
 #### Exemples
 Pour accéder à la collection `Auteur`,
 - 1 groupe d'un credential est déclaré: `[[redac@]]`
 
-Pour accéder au document `Auteur@$0`, où `$0` est un identifiant d'auteur.
-- 1 groupe de 3 credentials est déclaré: 
-  [[`credaut@$0`, `redac@1`, `redac@{Auteur@$0.section}`]]
+Pour accéder au document `Auteur/autid [$0]`, où `$0` est un identifiant d'auteur.
+- une liste de 3 credentials est déclaré: 
+  [`credaut@$0`, `redac@1`, `redac@{Auteur.$0.section}`]
   - soit un credential `credaut@$0` dont l'id est celle de l'auteur passé en argument 0.
-  - soit le credential `redac@1` (celui du _comité de rédaction_)
-  - soit le credential `redac@{Auteur@$0.section}` dont l'id est la propriété _section_ du document _Auteur_ dont la pk est donnée par l'argument $0: 
-    - `Auteur@$0` ... désigne un _Auteur_ `a` (ou aucun),
+  - soit le credential `redac@1` dont l'id est `1` (celui du _comité de rédaction_)
+  - soit le credential `redac@(Auteur.$0.section)` dont l'id est la propriété _section_ du document _Auteur_ dont la pk est donnée par l'argument $0: 
+    - `Auteur.$0` ... désigne un _Auteur_ `a` (ou aucun),
     - ... `.section` désigne la valeur de la propriété _section_ de cet auteur `a`.
 
 **Remarques:**
-- dans le dernier cas, le service devra accéder au document _Auteur@zola_ `a`, récupérer sa _section_ `romancier`, pour savoir ... s'il a le droit de le faire, en l'occurrence si la requête a un credential `redac@romancier`.
+- dans le dernier cas, le service devra accéder au document _Auteur/pk ['zola']_ `a`, récupérer sa _section_ `romancier`, pour savoir ... s'il a le droit de le faire, en l'occurrence si la requête a un credential `redac@romancier`.
 - pour chaque _groupe_ de credentials, le service tente de les trouver dans l'ordre cité, en supposant que le premier est plus souvent présent que les autres.
 - il y a plusieurs _groupes_ parce qu'une définition peut être à la croisée de plusieurs usages / droits d'accès: un pour un _auteur_, un pour les _sujets_ ...
 
@@ -290,26 +312,37 @@ Cette déclaration a plusieurs buts:
 - pour une classe de documents donnée, savoir quelles définitions peuvent avoir été souscrites.
 - déclarer les groupes de credential s'appliquant à chacun.
 
-Exemple de déclaration d'une _classe de définition_:
+    constructor (svc: string, docCl: string, tupleP?: string, tupleS?: string)
 
-`Descr.def(svc: string, def: Def, args: string, ...creds: string[])`
+    credA (igrp: number, credName: string, idc: string) : DefClass
+
+    credB (igrp: number, credName: string, iarg: number) : DefClass
+
+    credC (igrp: number, credName: string, docCl: string, iarg: number, tuple: string) : DefClass
+
+    Exemple:
+    new DefClass(svc, 'Publication', 'autid', 'sujets')
+      .credA(0, 'redac', '1')
+      .credB(0, 'credaut', 0)
+      .credC(0, 'redac', 'Auteur', 0, 'section')
+
+
 - `svc` : par exemple AS2
-- `def` : par exemple 
-    new Def('Auteur', 'pk', 0) --> `Auteur:$0`
-    new Def('Auteur', 'autid', 0) --> `Auteur/autid:$0`
-    new Def('Publication', 'autid', 0, 'sujets', 1) --> `Publication/autid:$0/sujets:$1`
-- `args` : une lettre `v` ou `s` pour chaque argument indiquant si l'argument est une _valeur_ ou un _set de valeurs_. 
-  - par exemple `ass` signifie: 3 arguments, `$0` étant une valeur et `$1` et `$2` étant des sets de valeurs.
-- `creds` : pour chaque groupe une liste credentials: `[cred1, cred2, cred3]`
-  - cred1 = new CredA('redac', '1') --> `redac@1`
-  - cred2 = new CredB('credaut', 0) --> `credaut@$0`
-  - cred3 = new CredC('redac', 'Auteur', 0, 'section') --> `redac@{Auteur@$0.section}`
+- `docCl` : classe du document.
+- `tupleP`: propriété / tuple de sélection primaire (si elle existe)
+- `tupleS`: propriété / tuple de sélection secondaire (si elle existe)
+
+- Déclaration des credentials pour chaque liste (P ou S): 
+  - `credA('redac', '1')` --> `redac@1`
+  - `credB('credaut', 0)` --> `credaut@$0`
+  - `credC('redac', 'Auteur', 0, 'section')` --> `redac@{Auteur.$0.section}`
+
   - Un terme de la liste référence le nom d'un credential et donne son ID selon trois formats possibles:
     - (A) `@1` : credential d'ID explicite 1.
     - (B) `@$i` : credential dont l'ID est le ième argument de la définition.
     - (C) `@{docCl@$i.prop}` : 
       - `docCl` : classe du document.
-      - `$i` : argument donnant sa _pk_.
+      - `$i` : argument (0 ou 1) donnant sa _pk_.
       - `prop` : propriété du document donnant l'ID du credential.
 
 # Périmètres de documents et collections de documents
